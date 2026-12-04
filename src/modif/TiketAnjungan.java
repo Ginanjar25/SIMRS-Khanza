@@ -15,6 +15,14 @@ public class TiketAnjungan {
         return !norawat.equals("");
     }
 
+    /**
+     * No.Reg sudah ditentukan tiket (tiket Onsite lama yang me-reserve no_reg, atau tiket Website/MJKN/Booking).
+     * Sejak 2026-12-04 tiket Onsite baru tidak me-reserve (no_reg_reserved kosong), No.Reg-nya dari isNumber() DlgReg.
+     */
+    public boolean isNoRegTetap(){
+        return (noreg!=null)&&noreg.trim().matches("[0-9]+");
+    }
+
     /** Tiket Onsite yang masih bisa diregistrasikan. */
     public boolean isBisaDidaftarkan(){
         return jalur.equals("ONSITE")&&!isTerdaftar()&&isMenunggu();

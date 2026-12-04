@@ -41,6 +41,8 @@ public class AnjunganDlgReg {
         public Runnable tampil;
         /** getData() DlgReg */
         public Runnable getdata;
+        /** isNumber() DlgReg */
+        public Runnable hitungnomor;
     }
 
     private static final Color WARNA_TIKET=new Color(255,243,176);
@@ -100,6 +102,11 @@ public class AnjunganDlgReg {
     /** true bila form sedang dipakai tiket anjungan. */
     public boolean adaTiket(){
         return tiket!=null;
+    }
+
+    /** true bila form dipakai tiket yang No.Reg-nya sudah tetap (tiket Onsite lama dengan reserve), No.Reg form tidak boleh diubah. */
+    public boolean isNoRegTiket(){
+        return (tiket!=null)&&tiket.isNoRegTetap();
     }
 
     /** Jumlah tiket dibaca di background supaya layar tidak berhenti. */
@@ -171,7 +178,7 @@ public class AnjunganDlgReg {
         labelTiket.setText("Tiket "+pilihan.notiketfo+" · "+pilihan.jalur+" "+pilihan.carabayar);
         labelTiket.setVisible(true);
         btnLepas.setVisible(true);
-        nomorRawat();
+        f.hitungnomor.run();
         f.norm.requestFocus();
     }
 
@@ -180,8 +187,10 @@ public class AnjunganDlgReg {
         if(tiket==null){
             return;
         }
-        f.noreg.setText(tiket.noreg);
-        f.noreg.setBackground(WARNA_TIKET);
+        if(tiket.isNoRegTetap()){
+            f.noreg.setText(tiket.noreg);
+            f.noreg.setBackground(WARNA_TIKET);
+        }
         f.kddokter.setText(tiket.kddokter);
         f.nmdokter.setText(tiket.nmdokter);
         f.kdpoli.setText(tiket.kdpoli);
@@ -208,14 +217,19 @@ public class AnjunganDlgReg {
     }
 
     /**
-     * Pengganti isNumber() DlgReg saat mode tiket : No.Reg milik tiket tidak boleh tertimpa, No.Rawat hanya perkiraan
-     * (dipastikan saat simpan). @return true bila sudah ditangani (isNumber() DlgReg berhenti)
+     * Awal isNumber() DlgReg saat mode tiket. Dokter, poli, dan cara bayar tiket dipasang dulu.
+     * Tiket Onsite baru (tanpa reserve) : No.Reg dihitung normal oleh isNumber() DlgReg (return false).
+     * Tiket lama dengan reserve : No.Reg milik tiket tidak boleh tertimpa, No.Rawat hanya perkiraan (dipastikan saat simpan).
+     * @return true bila sudah ditangani (isNumber() DlgReg berhenti)
      */
     public boolean nomorRawat(){
         if(tiket==null){
             return false;
         }
         terapkan();
+        if(!tiket.isNoRegTetap()){
+            return false;
+        }
         Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(reg_periksa.no_rawat,6),signed)),0) from reg_periksa where reg_periksa.tgl_registrasi='"+tiket.tanggal+"' ",
             tiket.tanggal.replace("-","/")+"/",6,f.norawat);
         return true;
@@ -267,9 +281,11 @@ public class AnjunganDlgReg {
         if(!Valid.SetTgl(f.tglreg.getSelectedItem()+"").equals(tiket.tanggal)){
             JOptionPane.showMessageDialog(f.dialog,"Tanggal registrasi tidak sama dengan tanggal tiket ("+tiket.tanggal+")..!!");
             return false;
-        }else if(!f.kddokter.getText().equals(tiket.kddokter)||!f.kdpoli.getText().equals(tiket.kdpoli)||!f.noreg.getText().equals(tiket.noreg)){
+        }else if(!f.kddokter.getText().equals(tiket.kddokter)||!f.kdpoli.getText().equals(tiket.kdpoli)||(tiket.isNoRegTetap()&&!f.noreg.getText().equals(tiket.noreg))){
             terapkan();
             JOptionPane.showMessageDialog(f.dialog,"Dokter, unit, atau No.Reg berbeda dengan tiket dan sudah dikembalikan. Silahkan cek lalu simpan lagi..!!");
+            return false;
+        }else if(tautkanRegistrasiAda()){
             return false;
         }else if(tiket.isBpjs()!=f.kdpj.getText().trim().equalsIgnoreCase("BPJ")){
             JOptionPane.showMessageDialog(f.dialog,tiket.isBpjs()?"Tiket BPJS wajib memakai jenis bayar BPJS..!!":"Tiket Umum/Asuransi tidak boleh memakai jenis bayar BPJS..!!");
@@ -291,6 +307,39 @@ public class AnjunganDlgReg {
     }
 
     /**
+     * Pasien tiket Onsite ternyata sudah terdaftar hari ini di dokter + poli yang sama (mis. booking MJKN / Website) :
+     * tiket ditautkan ke registrasi itu, tidak membuat registrasi baru. Belum terdaftar berarti memang Onsite.
+     * @return true bila sudah ditangani (tertaut, atau petugas memilih tidak melanjutkan), simpan dihentikan
+     */
+    private boolean tautkanRegistrasiAda(){
+        String[] ada=registrasi.registrasiHariIni(f.norm.getText(),tiket.kddokter,tiket.kdpoli);
+        if(ada==null){
+            return false;
+        }
+        String asal=ada[1].equals("")?"":" ("+ada[1]+")";
+        if(!ada[2].equals("")){
+            JOptionPane.showMessageDialog(f.dialog,"Pasien "+f.pasien.getText()+" sudah terdaftar hari ini dengan No.Rawat "+ada[0]+asal+"\n"+
+                "dan sudah punya tiket anjungan "+ada[2]+". Tiket "+tiket.notiketfo+" sebaiknya dibatalkan..!!");
+            return true;
+        }
+        if(JOptionPane.showConfirmDialog(f.dialog,"Pasien "+f.pasien.getText()+" sudah terdaftar hari ini di dokter dan poli yang sama :\n"+
+                "No.Rawat "+ada[0]+asal+".\n\nTautkan tiket "+tiket.notiketfo+" ke registrasi tersebut tanpa membuat registrasi baru ?",
+                "Konfirmasi",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION){
+            return true;
+        }
+        if(!registrasi.tautkan(tiket,ada[0],ada[3],ada[1],akses.getkode())){
+            JOptionPane.showMessageDialog(f.dialog,registrasi.getPesan());
+            return true;
+        }
+        JOptionPane.showMessageDialog(f.dialog,"Tiket "+tiket.notiketfo+" ditautkan ke No.Rawat "+ada[0]+asal+"..!!");
+        bukaKunci();
+        f.kosongkan.run();
+        f.tampil.run();
+        EventQueue.invokeLater(this::bukaAntrean);
+        return true;
+    }
+
+    /**
      * Simpan reg_periksa dan menautkan tiket dalam satu transaksi.
      * @param regperiksa isi reg_periksa, urutan sama dengan insert DlgReg
      */
@@ -299,7 +348,13 @@ public class AnjunganDlgReg {
         String norawat=registrasi.simpan(tiket,regperiksa,akses.getkode());
         f.dialog.setCursor(Cursor.getDefaultCursor());
         if(norawat.equals("")){
-            JOptionPane.showMessageDialog(f.dialog,registrasi.getPesan());
+            if(registrasi.isNoRegTerpakai()){
+                // No.Reg dari isNumber() keburu dipakai petugas lain : hitung ulang, petugas cukup simpan lagi
+                f.hitungnomor.run();
+                JOptionPane.showMessageDialog(f.dialog,registrasi.getPesan()+", No.Reg diperbarui menjadi "+f.noreg.getText()+". Silahkan cek lalu simpan lagi..!!");
+            }else{
+                JOptionPane.showMessageDialog(f.dialog,registrasi.getPesan());
+            }
             return false;
         }
         f.norawat.setText(norawat);

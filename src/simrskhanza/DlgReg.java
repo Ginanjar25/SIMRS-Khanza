@@ -600,7 +600,7 @@ public final class DlgReg extends javax.swing.JDialog {
                         JOptionPane.showMessageDialog(null, "Pasien dengan No. RM : " + TNoRM.getText() + " Sudah terdaftar di hari yang sama...!");
                         TNoRM.requestFocus();
                     }
-                    if(!anjungan.adaTiket()&&Sequel.cariInteger("SELECT count(ps.no_rkm_medis) FROM pasien ps WHERE ps.tgl_daftar = CURDATE() AND ps.no_rkm_medis =?",TNoRM.getText()) == 1) {
+                    if(!anjungan.isNoRegTiket()&&Sequel.cariInteger("SELECT count(ps.no_rkm_medis) FROM pasien ps WHERE ps.tgl_daftar = CURDATE() AND ps.no_rkm_medis =?",TNoRM.getText()) == 1) {
                         //JOptionPane.showMessageDialog(null, "Pasien Baru");
                         TNoReg.setText("");
                         NoRegBooking.setText("");
@@ -17088,6 +17088,7 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         };
         form.tampil=this::tampil;
         form.getdata=this::getData;
+        form.hitungnomor=this::isNumber;
         anjungan.pasang(form);
     }
 

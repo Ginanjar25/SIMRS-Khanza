@@ -153,7 +153,7 @@ public class DlgAntreanAnjungan extends JDialog {
         panelGlass8.add(BtnPanggil);
         panelGlass8.add(BtnUlang);
         panelGlass8.add(BtnRegistrasi);
-        BtnBatal.setToolTipText("Batalkan tiket Onsite yang belum terdaftar dan lepas No.Reg-nya");
+        BtnBatal.setToolTipText("Batalkan tiket Onsite yang belum terdaftar (tiket lama dengan reserve ikut melepas No.Reg-nya)");
         BtnBatal.addActionListener(evt->BtnBatalActionPerformed());
         panelGlass8.add(BtnBatal);
         BtnPindahDokter.setToolTipText("Ganti tiket Onsite yang belum terdaftar ke dokter lain");
@@ -366,7 +366,7 @@ public class DlgAntreanAnjungan extends JDialog {
     private void BtnBatalActionPerformed(){
         final TiketAnjungan tiket=tiketOnsite("dibatalkan");
         if((tiket==null)||(JOptionPane.showConfirmDialog(this,"Batalkan tiket "+tiket.notiketfo+" ("+tiket.nmdokter+", "+tiket.carabayar+") ?\n"+
-                "No.Reg "+tiket.noreg+" dilepas dan bisa dipakai pasien lain.\nAmbil kembali Lembar 1 dan Lembar 2 dari pasien.",
+                (tiket.isNoRegTetap()?"No.Reg "+tiket.noreg+" dilepas dan bisa dipakai pasien lain.\n":"")+"Ambil kembali tiket dari pasien.",
                 "Konfirmasi",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)){
             return;
         }
@@ -377,7 +377,7 @@ public class DlgAntreanAnjungan extends JDialog {
                 api.batal(tiket);
                 if(!registrasi.statusTiket(tiket.id).equals("BATAL")){
                     throw new Exception("Status tiket "+tiket.notiketfo+" tidak berubah di database. Cek URLAPIANJUNGAN..!!");
-                }else if(registrasi.isReserveAda(tiket)){
+                }else if(tiket.isNoRegTetap()&&registrasi.isReserveAda(tiket)){
                     // aplikasi anjungan versi lama hanya mengubah status
                     throw new Exception("Tiket "+tiket.notiketfo+" sudah dibatalkan, tetapi No.Reg "+tiket.noreg+" belum dilepas.\nPerbarui aplikasi anjungan..!!");
                 }

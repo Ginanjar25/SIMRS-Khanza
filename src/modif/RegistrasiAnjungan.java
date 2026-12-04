@@ -26,7 +26,14 @@ public class RegistrasiAnjungan {
     private static final String KATEGORI_LANGSUNG="-";
     private static final int URUT_LANGSUNG=10000;
     private final Connection koneksi=koneksiDB.condb();
+    // No.Reg registrasi dan nomor Lembar 2 (kode poli - huruf + No.Reg 3 digit, sama dengan aplikasi anjungan) ikut ditulis ke tiket,
+    // dipakai kolom No.Reg dialog dan nomor panggil poli. Tiket yang sudah punya nomor Lembar 2 (reserve lama) tidak diubah.
+    private static final String ISI_NOREG="anjungan_antrean_poli.no_reg_reserved=?,anjungan_antrean_poli.no_tiket_poli="+
+        "if(anjungan_antrean_poli.no_tiket_poli='',concat(anjungan_antrean_poli.kode_poli,'-',anjungan_antrean_poli.kategori_huruf,"+
+        "if(?regexp '^[0-9]+$',lpad(cast(? as unsigned),greatest(3,char_length(cast(? as unsigned))),'0'),?)),anjungan_antrean_poli.no_tiket_poli),";
     private String pesan="";
+    // simpan terakhir gagal karena No.Reg dari isNumber() keburu dipakai registrasi lain
+    private boolean noregterpakai=false;
 
     /** Jumlah tiket hari ini yang belum dilayani, -1 bila gagal dibaca. */
     public int jumlahMenunggu(){
@@ -263,14 +270,17 @@ public class RegistrasiAnjungan {
     }
 
     /**
-     * Menyimpan registrasi tiket Onsite : insert reg_periksa, menautkan tiket, dan menghapus reserve
-     * antriloketcetak dalam satu transaksi. Semua tersimpan atau tidak sama sekali.
-     * @param registrasi 19 isian reg_periksa, No.Reg dan No.Rawat diisi di sini
+     * Menyimpan registrasi tiket Onsite : insert reg_periksa dan menautkan tiket (no_rawat) dalam satu transaksi,
+     * tiket lama yang me-reserve No.Reg ikut menghapus reserve antriloketcetak. Semua tersimpan atau tidak sama sekali,
+     * sehingga tidak ada registrasi yang tidak tertaut ke tiket (aplikasi anjungan menolak Selesai FO bila no_rawat kosong).
+     * @param registrasi 19 isian reg_periksa. No.Rawat diisi di sini. No.Reg = isi form (isNumber), kecuali tiket lama
+     * yang No.Reg-nya tetap (reserve)
      * @return no_rawat yang tersimpan, kosong bila gagal (alasan di getPesan())
      */
     public String simpan(TiketAnjungan tiket,String[] registrasi,String petugas){
         String norawat="";
         pesan="";
+        noregterpakai=false;
         Connection khusus=null;
         boolean terkunci=false;
         try {
@@ -293,7 +303,7 @@ public class RegistrasiAnjungan {
                     }
                 }
                 if(!norawat.equals("")){
-                    simpanTrack(khusus,registrasi,norawat,tiket.noreg);
+                    simpanTrack(khusus,registrasi,norawat,noReg(tiket,registrasi));
                 }
             }
         } catch (Exception e) {
@@ -307,16 +317,92 @@ public class RegistrasiAnjungan {
         return norawat;
     }
 
+    /**
+     * Registrasi hari ini milik pasien di dokter + poli tiket yang tidak batal (mis. pasien MJKN / Website yang mengambil tiket Onsite).
+     * @return {no_rawat, jalur asal (MJKN / WEBSITE / kosong), nomor tiket lain yang sudah tertaut (kosong bila belum), no_reg}, null bila tidak ada
+     */
+    public String[] registrasiHariIni(String norm,String kddokter,String kdpoli){
+        try (PreparedStatement ps=koneksi.prepareStatement(
+                "select reg_periksa.no_rawat,reg_periksa.no_reg,"+
+                "if(exists(select 1 from referensi_mobilejkn_bpjs where referensi_mobilejkn_bpjs.no_rawat=reg_periksa.no_rawat),'MJKN',"+
+                "if(exists(select 1 from side_db.reg_periksa_website as web where convert(web.no_rawat using latin1)=reg_periksa.no_rawat),'WEBSITE','')) as asal,"+
+                "ifnull((select if(tiket.no_tiket_fo='',tiket.no_tiket_poli,tiket.no_tiket_fo) from side_db.anjungan_antrean_poli as tiket "+
+                "where convert(tiket.no_rawat using latin1)=reg_periksa.no_rawat limit 1),'') as tiketlain "+
+                "from reg_periksa where reg_periksa.tgl_registrasi=curdate() and reg_periksa.stts<>'Batal' "+
+                "and reg_periksa.no_rkm_medis=? and reg_periksa.kd_dokter=? and reg_periksa.kd_poli=? order by reg_periksa.no_rawat limit 1")) {
+            ps.setString(1,norm);
+            ps.setString(2,kddokter);
+            ps.setString(3,kdpoli);
+            try (ResultSet rs=ps.executeQuery()) {
+                if(rs.next()){
+                    return new String[]{rs.getString("no_rawat"),rs.getString("asal"),rs.getString("tiketlain"),rs.getString("no_reg")};
+                }
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+        }
+        return null;
+    }
+
+    /**
+     * Menautkan tiket Onsite ke registrasi yang sudah ada (tanpa registrasi baru) : no_rawat diisi, status DILAYANI,
+     * jalur diganti asal registrasinya (MJKN / WEBSITE) bila diketahui. Tiket lama dengan reserve ikut melepas reserve-nya.
+     * @return true bila tertaut, alasan gagal di getPesan()
+     */
+    public boolean tautkan(TiketAnjungan tiket,String norawat,String noreg,String jalur,String petugas){
+        pesan="";
+        try {
+            if(jalankan(koneksi,"update side_db.anjungan_antrean_poli set anjungan_antrean_poli.no_rawat=?,anjungan_antrean_poli.status_fo='DILAYANI',"+
+                    "anjungan_antrean_poli.jalur=if(?='',anjungan_antrean_poli.jalur,?),"+ISI_NOREG+
+                    "anjungan_antrean_poli.jam_dipanggil=ifnull(anjungan_antrean_poli.jam_dipanggil,now()),anjungan_antrean_poli.petugas_fo=? "+
+                    "where anjungan_antrean_poli.id=? and anjungan_antrean_poli.no_rawat is null and anjungan_antrean_poli.tanggal=curdate() "+
+                    "and anjungan_antrean_poli.status_fo in ('MENUNGGU','DIPANGGIL')",norawat,jalur,jalur,noreg,noreg,noreg,noreg,noreg,petugas,tiket.id+"")!=1){
+                pesan="Tiket "+tiket.notiketfo+" sudah diproses meja lain atau sudah tertaut..!!";
+                return false;
+            }
+            if(tiket.isNoRegTetap()){
+                jalankan(koneksi,"delete from antriloketcetak where antriloketcetak.tanggal=curdate() and antriloketcetak.kd_poli=? "+
+                    "and antriloketcetak.kd_dokter=? and antriloketcetak.nomor=? and antriloketcetak.asal='Baru'",tiket.kdpoli,tiket.kddokter,tiket.noreg);
+            }
+            return true;
+        } catch (SQLException e) {
+            System.out.println("Notifikasi : "+e);
+            pesan=e.getErrorCode()==DATA_GANDA?"No.Rawat "+norawat+" sudah punya tiket anjungan lain..!!":"Gagal menautkan tiket "+tiket.notiketfo+" : "+e.getMessage();
+            return false;
+        }
+    }
+
     /** Alasan simpan terakhir gagal. */
     public String getPesan(){
         return pesan;
     }
 
+    /** true bila simpan terakhir gagal karena No.Reg dari form sudah dipakai registrasi lain (hitung ulang lalu simpan lagi). */
+    public boolean isNoRegTerpakai(){
+        return noregterpakai;
+    }
+
+    // No.Reg yang disimpan : milik tiket bila tetap (reserve lama), selain itu hasil isNumber() di form
+    private String noReg(TiketAnjungan tiket,String[] registrasi){
+        return tiket.isNoRegTetap()?tiket.noreg:registrasi[0].trim();
+    }
+
     private String simpanTransaksi(Connection khusus,TiketAnjungan tiket,String[] registrasi,String petugas) throws SQLException {
-        if(ambilAngka(khusus,"select count(*) from reg_periksa where reg_periksa.tgl_registrasi=? and reg_periksa.kd_dokter=? "+
-                "and reg_periksa.kd_poli=? and reg_periksa.no_reg=?",tiket.tanggal,tiket.kddokter,tiket.kdpoli,tiket.noreg)>0){
+        String noreg=noReg(tiket,registrasi);
+        if(noreg.equals("")){
             khusus.rollback();
-            pesan="No.Reg "+tiket.noreg+" milik tiket "+tiket.notiketfo+" sudah dipakai registrasi lain..!!";
+            pesan="No.Reg masih kosong, pilih dokter dan cara bayar lalu simpan lagi..!!";
+            return "";
+        }
+        if(ambilAngka(khusus,"select count(*) from reg_periksa where reg_periksa.tgl_registrasi=? and reg_periksa.kd_dokter=? "+
+                "and reg_periksa.kd_poli=? and reg_periksa.no_reg=?",tiket.tanggal,tiket.kddokter,tiket.kdpoli,noreg)>0){
+            khusus.rollback();
+            if(tiket.isNoRegTetap()){
+                pesan="No.Reg "+noreg+" milik tiket "+tiket.notiketfo+" sudah dipakai registrasi lain..!!";
+            }else{
+                noregterpakai=true;
+                pesan="No.Reg "+noreg+" baru saja dipakai registrasi lain";
+            }
             return "";
         }
 
@@ -329,22 +415,28 @@ public class RegistrasiAnjungan {
         String norawat=awalan+String.format("%06d",nomor);
 
         String[] data=registrasi.clone();
-        data[0]=tiket.noreg;
+        data[0]=noreg;
         data[1]=norawat;
         jalankan(khusus,"insert into reg_periksa values("+String.join(",",Collections.nCopies(data.length,"?"))+")",data);
 
         if(jalankan(khusus,"update side_db.anjungan_antrean_poli set anjungan_antrean_poli.no_rawat=?,anjungan_antrean_poli.status_fo='DILAYANI',"+
-                "anjungan_antrean_poli.jam_dipanggil=ifnull(anjungan_antrean_poli.jam_dipanggil,now()),"+
+                ISI_NOREG+"anjungan_antrean_poli.jam_dipanggil=ifnull(anjungan_antrean_poli.jam_dipanggil,now()),"+
                 "anjungan_antrean_poli.petugas_fo=? where anjungan_antrean_poli.id=? and anjungan_antrean_poli.no_rawat is null "+
                 "and anjungan_antrean_poli.tanggal=curdate() and anjungan_antrean_poli.status_fo in ('MENUNGGU','DIPANGGIL')",
-                norawat,petugas,tiket.id+"")!=1){
+                norawat,noreg,noreg,noreg,noreg,noreg,petugas,tiket.id+"")!=1){
             khusus.rollback();
-            pesan="Tiket "+tiket.notiketfo+" sudah diproses meja lain..!!";
+            // registrasi ikut dibatalkan, supaya tidak ada registrasi tanpa tiket
+            String tertaut=ambilTeks(khusus,"select ifnull(anjungan_antrean_poli.no_rawat,'') from side_db.anjungan_antrean_poli where anjungan_antrean_poli.id=?",tiket.id+"");
+            pesan=tertaut.equals("")?"Tiket "+tiket.notiketfo+" sudah diproses meja lain atau statusnya berubah, registrasi tidak disimpan..!!":
+                "Tiket "+tiket.notiketfo+" sudah tertaut ke No.Rawat "+tertaut+", registrasi tidak disimpan..!!";
             return "";
         }
 
-        jalankan(khusus,"delete from antriloketcetak where antriloketcetak.tanggal=curdate() and antriloketcetak.kd_poli=? "+
-            "and antriloketcetak.kd_dokter=? and antriloketcetak.nomor=? and antriloketcetak.asal='Baru'",tiket.kdpoli,tiket.kddokter,tiket.noreg);
+        if(tiket.isNoRegTetap()){
+            // tiket lama : reserve No.Reg di antriloketcetak dilepas karena sudah menjadi registrasi
+            jalankan(khusus,"delete from antriloketcetak where antriloketcetak.tanggal=curdate() and antriloketcetak.kd_poli=? "+
+                "and antriloketcetak.kd_dokter=? and antriloketcetak.nomor=? and antriloketcetak.asal='Baru'",tiket.kdpoli,tiket.kddokter,noreg);
+        }
         khusus.commit();
         return norawat;
     }
@@ -371,6 +463,17 @@ public class RegistrasiAnjungan {
                 ps.setString(i+1,parameter[i]);
             }
             return ps.executeUpdate();
+        }
+    }
+
+    private String ambilTeks(Connection khusus,String sql,String... parameter) throws SQLException {
+        try (PreparedStatement ps=khusus.prepareStatement(sql)) {
+            for(int i=0;i<parameter.length;i++){
+                ps.setString(i+1,parameter[i]);
+            }
+            try (ResultSet rs=ps.executeQuery()) {
+                return rs.next()?rs.getString(1):"";
+            }
         }
     }
 
