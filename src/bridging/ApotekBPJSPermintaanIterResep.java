@@ -588,19 +588,14 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                 }
                 
                 if(sukses==true){
-                    if(noiterasi.equals("")){
-                        noiterasi="Iterasi Ke 1";
-                        if(Sequel.menyimpantf2("permintaan_resep_iterasi_bpjs","?,?,?","Nomer Resep",3,new String[]{noresepawal,NoResep.getText(),"Iterasi Ke 1"})==false){
-                            sukses=false;
-                            JOptionPane.showMessageDialog(null,"Gagal menyimpan iterasi, kemungkinan sudah terbit sebelumnya..!");
-                        }
+                    // RSPW: Iterasi Ke 1, Ke 2, Ke 3 berurutan sesuai jatah iterasi resep awal (maks 3x)
+                    String iterasiberikut="Iterasi Ke "+(iterasiKe()+1);
+                    if(Sequel.menyimpantf2("permintaan_resep_iterasi_bpjs","?,?,?","Nomer Resep",3,new String[]{noresepawal,NoResep.getText(),iterasiberikut})==true){
+                        noiterasi=iterasiberikut;
                     }else{
-                        noiterasi="Iterasi Ke 2";
-                        if(Sequel.menyimpantf2("permintaan_resep_iterasi_bpjs","?,?,?","Nomer Resep",3,new String[]{noresepawal,NoResep.getText(),"Iterasi Ke 2"})==false){
-                            sukses=false;
-                            JOptionPane.showMessageDialog(null,"Gagal menyimpan iterasi, kemungkinan sudah terbit sebelumnya..!");
-                        }
-                    }  
+                        sukses=false;
+                        JOptionPane.showMessageDialog(null,"Gagal menyimpan iterasi, kemungkinan sudah terbit sebelumnya..!");
+                    }
                 }
                 
                 if(sukses==true){
@@ -632,18 +627,14 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                            "where resep_obat.no_resep='"+NoResep.getText()+"'",param);
                     this.setCursor(Cursor.getDefaultCursor());
                     
-                    if(iterasi.equals("2. Iterasi 2x")){
-                        if(noiterasi.equals("Iterasi Ke 1")){
-                            JOptionPane.showMessageDialog(null,"Resep iterasi ke 1 berhasil dibuat,\nsilahkan lanjutkan untuk menyimpan resep iterasi ke 2...!");
-                            Calendar cal = Calendar.getInstance();
-                            cal.setTime(DTPBeri.getDate());
-                            cal.add(Calendar.DATE, 30);
-                            DTPBeri.setDate(cal.getTime());
-                            emptTeksobat();
-                            sukses=false;
-                        }else{
-                            sukses=true;
-                        }   
+                    if(iterasiKe()<jatahIterasi()){
+                        JOptionPane.showMessageDialog(null,"Resep iterasi ke "+iterasiKe()+" berhasil dibuat,\nsilahkan lanjutkan untuk menyimpan resep iterasi ke "+(iterasiKe()+1)+"...!");
+                        Calendar cal = Calendar.getInstance();
+                        cal.setTime(DTPBeri.getDate());
+                        cal.add(Calendar.DATE, 30);
+                        DTPBeri.setDate(cal.getTime());
+                        emptTeksobat();
+                        sukses=false;
                     }
                     
                     if(sukses==true){
@@ -820,7 +811,21 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
     private widget.Table tbObatRacikan;
     // End of variables declaration//GEN-END:variables
     
-    public void setNoRm(String norwt,String norm,String nama,Date tanggal,String kodedokter,String iterasi,String resepawal) {  
+    /** Jatah iterasi resep awal dari pilihan "1. Iterasi 1x" / "2. Iterasi 2x" / "3. Iterasi 3x". */
+    private int jatahIterasi(){
+        try {
+            return Integer.parseInt(iterasi.substring(0,1));
+        } catch (Exception e) {
+            return 1;
+        }
+    }
+
+    /** Nomor iterasi yang terakhir disimpan di form ini (0 bila belum ada). */
+    private int iterasiKe(){
+        return noiterasi.equals("")?0:Integer.parseInt(noiterasi.replaceAll("[^0-9]",""));
+    }
+
+    public void setNoRm(String norwt,String norm,String nama,Date tanggal,String kodedokter,String iterasi,String resepawal) {
         TNoRw.setText(norwt);
         TPasien.setText(norm+" "+nama);
         Calendar cal = Calendar.getInstance();

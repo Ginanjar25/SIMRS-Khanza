@@ -6,9 +6,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
 /**
- * Pembantu resep iterasi Apotek Online BPJS (obat kronis bulan ke-2 dan ke-3 tanpa kunjungan poli).
+ * Pembantu resep iterasi Apotek Online BPJS (obat kronis bulan ke-2 s/d ke-4 tanpa kunjungan poli, maks 3x iterasi).
  * Resep iterasi dibuat ApotekBPJSPermintaanIterResep di No. Rawat kunjungan bulan ke-1 (SEP induk) dan dicatat di
- * permintaan_resep_iterasi_bpjs (no_resep_awal, no_resep, status_iter "Iterasi Ke 1"/"Iterasi Ke 2").
+ * permintaan_resep_iterasi_bpjs (no_resep_awal, no_resep, status_iter "Iterasi Ke 1"/"Iterasi Ke 2"/"Iterasi Ke 3").
  * Seluruh obat resep iterasi berada di luar paket INA-CBG sehingga divalidasi sebagai obat kronis (piutang).
  */
 public final class ResepIterasiBPJS {
@@ -19,7 +19,7 @@ public final class ResepIterasiBPJS {
 
     private ResepIterasiBPJS(){}
 
-    /** status_iter ("Iterasi Ke 1"/"Iterasi Ke 2") bila noresep adalah resep iterasi, selain itu "". */
+    /** status_iter ("Iterasi Ke 1"/"Iterasi Ke 2"/"Iterasi Ke 3") bila noresep adalah resep iterasi, selain itu "". */
     public static String statusIter(String noresep){
         if(!koneksiDB.AKTIFKANAPOTEKONLINEBPJS()){
             return "";
@@ -41,13 +41,14 @@ public final class ResepIterasiBPJS {
             return "";
         }
         String awal=ambil("select permintaan_resep_iterasi_bpjs.no_resep_awal from permintaan_resep_iterasi_bpjs where permintaan_resep_iterasi_bpjs.no_resep=?",noresep);
-        // pengambilan sebelumnya: Iterasi Ke 1 -> resep awal, Iterasi Ke 2 -> resep Iterasi Ke 1
-        String sebelum=status.equals("Iterasi Ke 2")?
-                ambil("select permintaan_resep_iterasi_bpjs.no_resep from permintaan_resep_iterasi_bpjs where permintaan_resep_iterasi_bpjs.no_resep_awal=? and permintaan_resep_iterasi_bpjs.status_iter='Iterasi Ke 1'",awal):awal;
+        // pengambilan sebelumnya: Iterasi Ke 1 -> resep awal, Iterasi Ke N -> resep Iterasi Ke N-1
+        String statussebelum=status.equals("Iterasi Ke 1")?"":"Iterasi Ke "+(Integer.parseInt(status.replaceAll("[^0-9]",""))-1);
+        String sebelum=statussebelum.equals("")?awal:
+                ambil("select permintaan_resep_iterasi_bpjs.no_resep from permintaan_resep_iterasi_bpjs where permintaan_resep_iterasi_bpjs.no_resep_awal=? and permintaan_resep_iterasi_bpjs.status_iter=?",awal,statussebelum);
         String tglsebelum=ambil("select if(resep_obat.tgl_perawatan='0000-00-00','',resep_obat.tgl_perawatan) from resep_obat where resep_obat.no_resep=?",sebelum);
         if(tglsebelum.equals("")){
             return "Resep "+status+" belum bisa diambil karena pengambilan sebelumnya ("+
-                    (status.equals("Iterasi Ke 2")?"Iterasi Ke 1":"resep awal")+" No. "+sebelum+") belum divalidasi.";
+                    (statussebelum.equals("")?"resep awal":statussebelum)+" No. "+sebelum+") belum divalidasi.";
         }
         String[] jadwal=ambil2(
             "select date_format(greatest(resep_obat.tgl_peresepan,date_add(?,interval "+HARI_OBAT+" day)),'%d-%m-%Y'),"+

@@ -421,6 +421,12 @@ public final class ApotekBPJSInputResepObat extends javax.swing.JDialog {
         cmbMnt = new widget.ComboBox();
         cmbDtk = new widget.ComboBox();
         ChkJln = new widget.CekBox();
+        jLabelSJP = new widget.Label();
+        DTPTglSJP = new widget.Tanggal();
+        cmbJamSJP = new widget.ComboBox();
+        cmbMntSJP = new widget.ComboBox();
+        cmbDtkSJP = new widget.ComboBox();
+        ChkJlnSJP = new widget.CekBox();
         jLabel20 = new widget.Label();
         NmPoli = new widget.TextBox();
         KdPoli = new widget.TextBox();
@@ -583,10 +589,10 @@ public final class ApotekBPJSInputResepObat extends javax.swing.JDialog {
 
         FormInput.setBackground(new java.awt.Color(215, 225, 215));
         FormInput.setName("FormInput"); // NOI18N
-        FormInput.setPreferredSize(new java.awt.Dimension(100, 165));
+        FormInput.setPreferredSize(new java.awt.Dimension(100, 195));
         FormInput.setLayout(null);
 
-        jLabel8.setText("Pelayanan :");
+        jLabel8.setText("Tgl.Pel.Rsp :");
         jLabel8.setName("jLabel8"); // NOI18N
         jLabel8.setPreferredSize(new java.awt.Dimension(68, 23));
         FormInput.add(jLabel8);
@@ -659,6 +665,45 @@ public final class ApotekBPJSInputResepObat extends javax.swing.JDialog {
         FormInput.add(ChkJln);
         ChkJln.setBounds(692, 100, 22, 23);
 
+        jLabelSJP.setText("Tgl.SJP :");
+        jLabelSJP.setName("jLabelSJP"); // NOI18N
+        FormInput.add(jLabelSJP);
+        jLabelSJP.setBounds(330, 160, 70, 23);
+
+        DTPTglSJP.setForeground(new java.awt.Color(50, 70, 50));
+        DTPTglSJP.setDisplayFormat("dd-MM-yyyy");
+        DTPTglSJP.setName("DTPTglSJP"); // NOI18N
+        DTPTglSJP.setPreferredSize(new java.awt.Dimension(100, 23));
+        FormInput.add(DTPTglSJP);
+        DTPTglSJP.setBounds(404, 160, 90, 23);
+
+        cmbJamSJP.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23" }));
+        cmbJamSJP.setName("cmbJamSJP"); // NOI18N
+        cmbJamSJP.setPreferredSize(new java.awt.Dimension(50, 23));
+        FormInput.add(cmbJamSJP);
+        cmbJamSJP.setBounds(497, 160, 62, 23);
+
+        cmbMntSJP.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59" }));
+        cmbMntSJP.setName("cmbMntSJP"); // NOI18N
+        cmbMntSJP.setPreferredSize(new java.awt.Dimension(50, 23));
+        FormInput.add(cmbMntSJP);
+        cmbMntSJP.setBounds(562, 160, 62, 23);
+
+        cmbDtkSJP.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50", "51", "52", "53", "54", "55", "56", "57", "58", "59" }));
+        cmbDtkSJP.setName("cmbDtkSJP"); // NOI18N
+        cmbDtkSJP.setPreferredSize(new java.awt.Dimension(50, 23));
+        FormInput.add(cmbDtkSJP);
+        cmbDtkSJP.setBounds(627, 160, 62, 23);
+
+        ChkJlnSJP.setBorder(null);
+        ChkJlnSJP.setSelected(true);
+        ChkJlnSJP.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        ChkJlnSJP.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+        ChkJlnSJP.setName("ChkJlnSJP"); // NOI18N
+        ChkJlnSJP.setPreferredSize(new java.awt.Dimension(22, 23));
+        FormInput.add(ChkJlnSJP);
+        ChkJlnSJP.setBounds(692, 160, 22, 23);
+
         jLabel20.setText("Tgl.Resep :");
         jLabel20.setName("jLabel20"); // NOI18N
         jLabel20.setPreferredSize(new java.awt.Dimension(55, 23));
@@ -711,7 +756,7 @@ public final class ApotekBPJSInputResepObat extends javax.swing.JDialog {
         NoResep.setBounds(300, 70, 138, 23);
 
         Iterasi.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
-        Iterasi.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "0. Tanpa Iterasi", "1. Iterasi 1x", "2. Iterasi 2x" }));
+        Iterasi.setModel(new javax.swing.DefaultComboBoxModel<>(new String[] { "0. Tanpa Iterasi", "1. Iterasi 1x", "2. Iterasi 2x", "3. Iterasi 3x" }));
         Iterasi.setName("Iterasi"); // NOI18N
         FormInput.add(Iterasi);
         Iterasi.setBounds(386, 130, 135, 23);
@@ -995,7 +1040,11 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
     }else if(NoResep.getText().trim().equals("")){
         Valid.textKosong(NoResep,"Nomor Resep");                                      
     }else if(NoKartu.getText().trim().equals("")){
-        Valid.textKosong(NoKartu,"Nomor Kartu");                                      
+        Valid.textKosong(NoKartu,"Nomor Kartu");
+    }else if(!tanggalSesuai()){
+        DTPTglSJP.requestFocus();
+    }else if(!signaSesuai()){
+        tbObat.requestFocus();
     }else{
         sukses=true;
         if(JADIKANPIUTANGAPOTEKBPJS.equals("yes")){
@@ -1023,14 +1072,14 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                         URL = link + "/sjpresep/v3/insert";
                         System.out.println("URL : "+URL);
                         requestJson = "{"+ 
-                                            "\"TGLSJP\":\""+Valid.SetTgl(DTPTgl.getSelectedItem()+"")+" "+cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem()+ "\","+ 
+                                            "\"TGLSJP\":\""+modif.TglResepApotekBPJS.format(Valid.SetTgl(DTPTglSJP.getSelectedItem()+"")+" "+cmbJamSJP.getSelectedItem()+":"+cmbMntSJP.getSelectedItem()+":"+cmbDtkSJP.getSelectedItem(),JnsObat.getSelectedItem().toString().substring(0, 1))+ "\","+
                                             "\"REFASALSJP\":\""+NoSEP.getText()+"\","+ 
                                             "\"POLIRSP\": \""+KdPoli.getText()+"\","+ 
                                             "\"KDJNSOBAT\":\""+JnsObat.getSelectedItem().toString().substring(0, 1)+"\","+ 
                                             "\"NORESEP\":\""+NoResep.getText().substring(NoResep.getText().length()-5)+"\", "+ 
-                                            "\"IDUSERSJP\":\""+akses.getkode()+"\","+ 
-                                            "\"TGLRSP\":\""+TglResep.getText()+"\","+ 
-                                            "\"TGLPELRSP\":\""+Valid.SetTgl(DTPTgl.getSelectedItem()+"")+" "+cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem()+"\","+ 
+                                            "\"IDUSERSJP\":\""+modif.IdUserApotekBPJS.format(akses.getkode())+"\","+
+                                            "\"TGLRSP\":\""+modif.TglResepApotekBPJS.format(TglResep.getText(),JnsObat.getSelectedItem().toString().substring(0, 1),modif.ResepIterasiBPJS.isIterasi(NoResep.getText()))+"\","+
+                                            "\"TGLPELRSP\":\""+modif.TglResepApotekBPJS.format(Valid.SetTgl(DTPTgl.getSelectedItem()+"")+" "+cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem(),JnsObat.getSelectedItem().toString().substring(0, 1),modif.ResepIterasiBPJS.isIterasi(NoResep.getText()))+"\","+
                                             "\"KdDokter\":\""+KdDPJP.getText()+"\","+ 
                                             "\"iterasi\":\""+Iterasi.getSelectedItem().toString().substring(0,1)+ "\""+ 
                                       "}";
@@ -1636,6 +1685,12 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
     private widget.Button BtnSimpan;
     private widget.Button CariDataObat;
     private widget.CekBox ChkJln;
+    private widget.CekBox ChkJlnSJP;
+    private widget.Tanggal DTPTglSJP;
+    private widget.ComboBox cmbDtkSJP;
+    private widget.ComboBox cmbJamSJP;
+    private widget.ComboBox cmbMntSJP;
+    private widget.Label jLabelSJP;
     private widget.Tanggal DTPTgl;
     private widget.PanelBiasa FormInput;
     private javax.swing.JComboBox<String> Iterasi;
@@ -1747,13 +1802,15 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
             System.out.println("Notifikasi : "+e);
         }
         
-        // RSPW: iterasi dan PRB dipilih dokter di Input Resep (side_db.resep_obat_info, iter 0/1/2, prb Ya/Tidak).
+        // RSPW: iterasi dan PRB dipilih dokter di Input Resep (side_db.resep_obat_info, iter 0/1/2/3, prb Ya/Tidak).
         // Resep hasil iterasi (permintaan_resep_iterasi_bpjs) tidak punya info ini sehingga tetap Tanpa Iterasi.
         String iterdokter=Sequel.cariIsi("select resep_obat_info.iter from side_db.resep_obat_info where resep_obat_info.no_resep=?",resep);
         if(iterdokter.equals("1")){
             Iterasi.setSelectedItem("1. Iterasi 1x");
         }else if(iterdokter.equals("2")){
             Iterasi.setSelectedItem("2. Iterasi 2x");
+        }else if(iterdokter.equals("3")){
+            Iterasi.setSelectedItem("3. Iterasi 3x");
         }
         if(Sequel.cariIsi("select resep_obat_info.prb from side_db.resep_obat_info where resep_obat_info.no_resep=?",resep).equals("Ya")){
             JnsObat.setSelectedItem("1. Obat PRB");
@@ -2214,6 +2271,52 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
         }
     }
 
+    /** RSPW: cek Jml = Signa1 x Signa2 x Hari untuk obat non racikan sebelum dikirim, agar header resep tidak tersimpan tanpa obat. */
+    /** Aturan BPJS: Tgl.Resep <= Tgl.SJP dan Tgl.Resep <= Tgl.Pel.Rsp (format yyyy-MM-dd HH:mm:ss dibandingkan sebagai teks). */
+    private boolean tanggalSesuai(){
+        String tglresep=TglResep.getText().trim();
+        String tglsjp=Valid.SetTgl(DTPTglSJP.getSelectedItem()+"")+" "+cmbJamSJP.getSelectedItem()+":"+cmbMntSJP.getSelectedItem()+":"+cmbDtkSJP.getSelectedItem();
+        String tglpel=Valid.SetTgl(DTPTgl.getSelectedItem()+"")+" "+cmbJam.getSelectedItem()+":"+cmbMnt.getSelectedItem()+":"+cmbDtk.getSelectedItem();
+        String salah="";
+        if(tglresep.compareTo(tglsjp)>0){
+            salah=salah+"\n- Tgl.SJP ("+tglsjp+") lebih awal dari Tgl.Resep ("+tglresep+")";
+        }
+        if(tglresep.compareTo(tglpel)>0){
+            salah=salah+"\n- Tgl.Pel.Rsp ("+tglpel+") lebih awal dari Tgl.Resep ("+tglresep+")";
+        }
+        if(modif.ResepIterasiBPJS.isIterasi(NoResep.getText())&&tglresep.length()>=10&&!tglresep.substring(0,10).equals(tglpel.substring(0,10))){
+            salah=salah+"\n- Resep iterasi: tanggal Tgl.Pel.Rsp ("+tglpel.substring(0,10)+") harus sama dengan tanggal Tgl.Resep ("+tglresep.substring(0,10)+")";
+        }
+        if(!salah.equals("")){
+            JOptionPane.showMessageDialog(rootPane,"Tanggal tidak sesuai aturan BPJS, BPJS akan menolak :"+salah+
+                "\n\nCentang kotak jam berjalan atau ubah tanggal/jamnya lalu Simpan lagi.");
+            return false;
+        }
+        return true;
+    }
+
+    private boolean signaSesuai(){
+        if(tbObat.isEditing()){
+            tbObat.getCellEditor().stopCellEditing();
+        }
+        StringBuilder salah=new StringBuilder();
+        for(int baris=0;baris<tbObat.getRowCount();baris++){
+            if(Valid.SetAngka(tbObat.getValueAt(baris,0).toString())>0){
+                String hasil=modif.SignaApotekBPJS.cek(tbObat.getValueAt(baris,2).toString(),tbObat.getValueAt(baris,0).toString(),
+                        tbObat.getValueAt(baris,3).toString(),tbObat.getValueAt(baris,4).toString(),tbObat.getValueAt(baris,5).toString());
+                if(!hasil.equals("")){
+                    salah.append("\n").append(hasil);
+                }
+            }
+        }
+        if(salah.length()>0){
+            JOptionPane.showMessageDialog(rootPane,"Jumlah obat tidak sesuai Signa x Hari, BPJS akan menolak :"+salah+
+                "\n\nPerbaiki kolom Jml, Signa, atau Hari di tabel lalu Simpan lagi.");
+            return false;
+        }
+        return true;
+    }
+
     /** Jumlah untuk resep iterasi: jumlah sebulan (porsi poli + porsi kronis), bukan porsi 23 hari. */
     private String jmlIterasi(int baris){
         String kode=tbObat.getValueAt(baris,11).toString();
@@ -2326,6 +2429,12 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                 cmbJam.setSelectedItem(jam);
                 cmbMnt.setSelectedItem(menit);
                 cmbDtk.setSelectedItem(detik);
+                // RSPW: jam Tgl.SJP berjalan sendiri, bisa dihentikan untuk diisi manual
+                if(ChkJlnSJP.isSelected()==true){
+                    cmbJamSJP.setSelectedItem(String.format("%02d",now.getHours()));
+                    cmbMntSJP.setSelectedItem(String.format("%02d",now.getMinutes()));
+                    cmbDtkSJP.setSelectedItem(String.format("%02d",now.getSeconds()));
+                }
             }
         };
         // Timer

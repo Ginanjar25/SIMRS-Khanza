@@ -20,8 +20,27 @@
     </editor-bookmarks>
     <open-files xmlns="http://www.netbeans.org/ns/projectui-open-files/2">
         <group>
-            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/modif/PanelSSRME.java</file>
-            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/widget/Tanggal.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgPiutangKaryawan.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/bridging/BPJSDataSEP.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgCopyResep.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/DlgKamarInap.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/DlgRawatInap.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/modif/DlgGabungRM.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/DlgReg.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/frmUtama.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgResepObat.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/modif/SITBResumeRanap.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/fungsi/AntrianPoli.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgCariObat.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgCariObatKronis.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/fungsi/APIInternalRSPW.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/bridging/BPJSSuratKontrol.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/inventory/DlgDaftarPermintaanResep.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/modif/SatuSehatRekamMedisElektronik.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/setting/database.xml</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/DlgIGD.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/rekammedis/RMDataResumePasienRanap.java</file>
+            <file>file:/C:/Development/Personal%20Project/KHANZA%20RSPW/src/simrskhanza/DlgRanapGabung.java</file>
         </group>
     </open-files>
 </project-private>

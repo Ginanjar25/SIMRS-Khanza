@@ -743,6 +743,7 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
         rb1Iter = new widget.RadioButton();
         jLabelIterasi = new widget.Label();
         rb2Iter = new widget.RadioButton();
+        rb3Iter = new widget.RadioButton();
         rbNonPRB = new widget.RadioButton();
         rbPRB = new widget.RadioButton();
         jLabelPRB = new widget.Label();
@@ -1281,7 +1282,7 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
             }
         });
         FormInput.add(rb1Iter);
-        rb1Iter.setBounds(160, 130, 70, 23);
+        rb1Iter.setBounds(150, 130, 65, 23);
 
         jLabelIterasi.setText("Iterasi :");
         jLabelIterasi.setName("jLabelIterasi"); // NOI18N
@@ -1303,7 +1304,14 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
             }
         });
         FormInput.add(rb2Iter);
-        rb2Iter.setBounds(240, 130, 80, 23);
+        rb2Iter.setBounds(215, 130, 65, 23);
+
+        buttonGroup1.add(rb3Iter);
+        rb3Iter.setText(" Tiga Kali");
+        rb3Iter.setIconTextGap(1);
+        rb3Iter.setName("rb3Iter"); // NOI18N
+        FormInput.add(rb3Iter);
+        rb3Iter.setBounds(280, 130, 70, 23);
 
         buttonGroup2.add(rbNonPRB);
         rbNonPRB.setSelected(true);
@@ -1321,7 +1329,7 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
             }
         });
         FormInput.add(rbNonPRB);
-        rbNonPRB.setBounds(370, 130, 60, 23);
+        rbNonPRB.setBounds(390, 130, 55, 23);
 
         buttonGroup2.add(rbPRB);
         rbPRB.setText(" Ya");
@@ -1338,12 +1346,12 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
             }
         });
         FormInput.add(rbPRB);
-        rbPRB.setBounds(430, 130, 70, 23);
+        rbPRB.setBounds(445, 130, 45, 23);
 
         jLabelPRB.setText("PRB :");
         jLabelPRB.setName("jLabelPRB"); // NOI18N
         FormInput.add(jLabelPRB);
-        jLabelPRB.setBounds(320, 130, 40, 23);
+        jLabelPRB.setBounds(350, 130, 35, 23);
 
         internalFrame1.add(FormInput, java.awt.BorderLayout.PAGE_START);
 
@@ -1668,6 +1676,9 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
         }else if(ttl<=0){
             JOptionPane.showMessageDialog(null,"Maaf, silahkan masukkan terlebih dahulu obat yang mau diberikan...!!!");
             TCari.requestFocus();
+        }else if(!noRacikSesuai()){
+            TabRawat.setSelectedIndex(2);
+            tbObatResepRacikan2.requestFocus();
         }else{
             checkPemberianObat3x();
             int reply = JOptionPane.showConfirmDialog(rootPane,"Eeiiiiiits, udah bener belum data yang mau disimpan..??","Konfirmasi",JOptionPane.YES_NO_OPTION);
@@ -1680,8 +1691,10 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                     iter = "0";
                 }else if(rb1Iter.isSelected()==true){
                     iter = "1";
-                }else {
+                }else if(rb2Iter.isSelected()==true){
                     iter = "2";
+                }else {
+                    iter = "3";
                 }
                 
                 String prb = "";
@@ -2581,6 +2594,7 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
     private javax.swing.JMenuItem ppTambahRacikan;
     private widget.RadioButton rb1Iter;
     private widget.RadioButton rb2Iter;
+    private widget.RadioButton rb3Iter;
     private widget.RadioButton rbNonPRB;
     private widget.RadioButton rbPRB;
     private widget.RadioButton rbTidakIter;
@@ -5288,6 +5302,9 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
             case "2":
                 rb2Iter.setSelected(true);
                 break;
+            case "3":
+                rb3Iter.setSelected(true);
+                break;
             default:
                 rbTidakIter.setSelected(true);
                 break;
@@ -5396,6 +5413,26 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
          }
      }
      
+    /** RSPW: No racik (racikan versi 2) wajib diisi, maksimal 2 karakter (kolom no_racik production varchar(2)) dan tidak boleh kembar. */
+    private boolean noRacikSesuai() {
+        java.util.Set<String> nomor = new java.util.HashSet<>();
+        for (int r = 0; r < tbObatResepRacikan2.getRowCount(); r++) {
+            Object status = tbObatResepRacikan2.getValueAt(r, 8);
+            if (status != null && status.toString().equals("header_racikan")) {
+                String no = tbObatResepRacikan2.getValueAt(r, 0) == null ? "" : tbObatResepRacikan2.getValueAt(r, 0).toString().trim();
+                if (no.equals("") || no.length() > 2) {
+                    JOptionPane.showMessageDialog(null, "No racikan \"" + no + "\" tidak valid. Isi No racikan 1-2 karakter, contoh 1, 2, 3.");
+                    return false;
+                }
+                if (!nomor.add(no)) {
+                    JOptionPane.showMessageDialog(null, "No racikan " + no + " dipakai lebih dari satu racikan. Gunakan nomor yang berbeda.");
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private void simpandataracikanv2() {
         for (i = 0; i < tbObatResepRacikan2.getRowCount(); i++) {
             if (tbObatResepRacikan2.getValueAt(i, 8).toString().equals("header_racikan")) {
@@ -5415,12 +5452,17 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
             }
         }
 
+        // RSPW: no racik detail diambil dari header di atasnya, karena no racik header bisa diubah setelah obat ditambahkan
+        // (detail tetap membawa nomor lama sehingga racikan tidak terbaca di Apotek BPJS / validasi resep).
+        String noracikheader = "";
         for (i = 0; i < tbObatResepRacikan2.getRowCount(); i++) {
-            if ("detail_racikan".equals(tbObatResepRacikan2.getValueAt(i, 8).toString())) {
+            if ("header_racikan".equals(tbObatResepRacikan2.getValueAt(i, 8).toString())) {
+                noracikheader = tbObatResepRacikan2.getValueAt(i, 0).toString();
+            } else if ("detail_racikan".equals(tbObatResepRacikan2.getValueAt(i, 8).toString())) {
                 if (Valid.SetAngka(tbObatResepRacikan2.getValueAt(i, 7).toString()) > 0) {
                     if (Sequel.menyimpantf2("resep_dokter_racikan_detail", "?,?,?,?,?,?,?", "resep dokter racikan detail", 7, new String[]{
                         NoResep.getText(), //No resep
-                        tbObatResepRacikan2.getValueAt(i, 0).toString(), // No racik
+                        noracikheader, // No racik = no racik header
                         tbObatResepRacikan2.getValueAt(i, 2).toString(), // kd brg
                         tbObatResepRacikan2.getValueAt(i, 4).toString(), // P1
                         tbObatResepRacikan2.getValueAt(i, 5).toString(), // P2

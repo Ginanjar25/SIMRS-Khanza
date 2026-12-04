@@ -1045,7 +1045,7 @@
               </Events>
               <Constraints>
                 <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
-                  <AbsoluteConstraints x="160" y="130" width="70" height="23"/>
+                  <AbsoluteConstraints x="150" y="130" width="65" height="23"/>
                 </Constraint>
               </Constraints>
             </Component>
@@ -1075,7 +1075,22 @@
               </Events>
               <Constraints>
                 <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
-                  <AbsoluteConstraints x="240" y="130" width="80" height="23"/>
+                  <AbsoluteConstraints x="215" y="130" width="65" height="23"/>
+                </Constraint>
+              </Constraints>
+            </Component>
+            <Component class="widget.RadioButton" name="rb3Iter">
+              <Properties>
+                <Property name="buttonGroup" type="javax.swing.ButtonGroup" editor="org.netbeans.modules.form.RADComponent$ButtonGroupPropertyEditor">
+                  <ComponentRef name="buttonGroup1"/>
+                </Property>
+                <Property name="text" type="java.lang.String" value=" Tiga Kali"/>
+                <Property name="iconTextGap" type="int" value="1"/>
+                <Property name="name" type="java.lang.String" value="rb3Iter" noResource="true"/>
+              </Properties>
+              <Constraints>
+                <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+                  <AbsoluteConstraints x="280" y="130" width="70" height="23"/>
                 </Constraint>
               </Constraints>
             </Component>
@@ -1095,7 +1110,7 @@
               </Events>
               <Constraints>
                 <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
-                  <AbsoluteConstraints x="370" y="130" width="60" height="23"/>
+                  <AbsoluteConstraints x="390" y="130" width="55" height="23"/>
                 </Constraint>
               </Constraints>
             </Component>
@@ -1114,7 +1129,7 @@
               </Events>
               <Constraints>
                 <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
-                  <AbsoluteConstraints x="430" y="130" width="70" height="23"/>
+                  <AbsoluteConstraints x="445" y="130" width="45" height="23"/>
                 </Constraint>
               </Constraints>
             </Component>
@@ -1125,7 +1140,7 @@
               </Properties>
               <Constraints>
                 <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
-                  <AbsoluteConstraints x="320" y="130" width="40" height="23"/>
+                  <AbsoluteConstraints x="350" y="130" width="35" height="23"/>
                 </Constraint>
               </Constraints>
             </Component>

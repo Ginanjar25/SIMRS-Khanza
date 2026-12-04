@@ -120,6 +120,7 @@ public class APIInternalRSPW {
                     System.out.println("Gagal mengirim request. Kode HTTP: " + responseCode);
                 }
             } catch (Exception e) {
+                 System.out.println("Gagal mengirim request. Kode HTTP: " + e);
             }
 
         } catch (Exception e) {

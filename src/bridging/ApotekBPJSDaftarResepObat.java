@@ -1495,6 +1495,7 @@ public final class ApotekBPJSDaftarResepObat extends javax.swing.JDialog {
             System.out.println("JSON Dikirim : "+requestJson);
             requestEntity = new HttpEntity(requestJson,headers);
             root = mapper.readTree(restTemplate.exchange(URL, HttpMethod.DELETE,requestEntity, String.class).getBody());
+            modif.LogApotekBPJS.catat("DELETE",URL,requestJson,root.toString(),-1);
             nameNode = root.path("metaData");
             System.out.println("code : "+nameNode.path("code").asText());
             System.out.println("message : "+nameNode.path("message").asText());
@@ -1559,6 +1560,7 @@ public final class ApotekBPJSDaftarResepObat extends javax.swing.JDialog {
             System.out.println("JSON Dikirim : "+requestJson);
             requestEntity = new HttpEntity(requestJson,headers);
             root = mapper.readTree(restTemplate.exchange(URL, HttpMethod.DELETE,requestEntity, String.class).getBody());
+            modif.LogApotekBPJS.catat("DELETE",URL,requestJson,root.toString(),-1);
             nameNode = root.path("metaData");
             System.out.println("code : "+nameNode.path("code").asText());
             System.out.println("message : "+nameNode.path("message").asText());

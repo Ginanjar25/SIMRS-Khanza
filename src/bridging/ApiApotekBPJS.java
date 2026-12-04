@@ -61,6 +61,7 @@ public class ApiApotekBPJS {
         } catch (Exception ex) {
             System.out.println("Notifikasi : "+ex);
         }
+        modif.LogApotekBPJS.pasangPintasan();
     }
 
     public String getHmac(String utc) {               
@@ -139,15 +140,11 @@ public class ApiApotekBPJS {
         RestTemplate restTemplate = new RestTemplate(factory);
 
         ClientHttpRequestInterceptor loggingInterceptor = (request, body, execution) -> {
-            
-            if (!(request.getMethod() == HttpMethod.POST
+            // RSPW: trackerjson hanya POST/PUT/DELETE, semua metode juga dicatat ke modif.LogApotekBPJS (Ctrl+Shift+L)
+            boolean simpanTracker = request.getMethod() == HttpMethod.POST
                     || request.getMethod() == HttpMethod.PUT
-                    || request.getMethod() == HttpMethod.DELETE)) {
+                    || request.getMethod() == HttpMethod.DELETE;
 
-                // Selain POST/PUT/DELETE → langsung eksekusi tanpa logging
-                return execution.execute(request, body);
-            }
-            
             long startTime = System.currentTimeMillis();
             ClientHttpResponse response = execution.execute(request, body);
             long endTime = System.currentTimeMillis();
@@ -176,9 +173,13 @@ public class ApiApotekBPJS {
                 }
 
                 lastResponse = metadata + decryptedPart + ";{Response Time: " + duration + " ms}";
-                Sequel.menyimpan("trackerjson","now(),?,?,?,?",4,new String[]{ request.getURI().toString(),new String(body, StandardCharsets.UTF_8), lastResponse,"RSPW" + akses.getkode()});
+                modif.LogApotekBPJS.catat(String.valueOf(request.getMethod()), request.getURI().toString(), new String(body, StandardCharsets.UTF_8), metadata + decryptedPart, duration);
+                if (simpanTracker) {
+                    Sequel.menyimpan("trackerjson","now(),?,?,?,?",4,new String[]{ request.getURI().toString(),new String(body, StandardCharsets.UTF_8), lastResponse,"RSPW" + akses.getkode()});
+                }
             } catch (Exception e) {
                 lastResponse = "Raw Response: " + rawResponse;
+                modif.LogApotekBPJS.catat(String.valueOf(request.getMethod()), request.getURI().toString(), new String(body, StandardCharsets.UTF_8), rawResponse, duration);
                 System.out.println(lastResponse);
             }
 

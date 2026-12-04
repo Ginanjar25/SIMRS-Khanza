@@ -1228,7 +1228,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         + "\"POLIRSP\":\"" + KdPoli.getText() + "\","
                         + "\"KDJNSOBAT\":\"" + cmbJenisResep.getSelectedIndex()+ "\","
                         + "\"NORESEP\":\"" + NotaPiutang.getText().trim() + "\","
-                        + "\"IDUSERSJP\":\"" + kd_user.getText() + "\","
+                        + "\"IDUSERSJP\":\"" + IdUserApotekBPJS.format(kd_user.getText()) + "\","
                         + "\"TGLRSP\":\"" + tglResep.getText() + "\","
                         + "\"TGLPELRSP\":\"" + tglPelResep.getText() + "\","
                         + "\"KdDokter\":\"" + KdDPJP.getText() + "\","
@@ -1808,6 +1808,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         + "}";
             requestEntity = new HttpEntity(requestJson,headers);
             root = mapper.readTree(restTemplate.exchange(URL, HttpMethod.DELETE,requestEntity, String.class).getBody());
+            modif.LogApotekBPJS.catat("DELETE",URL,requestJson,root.toString(),-1);
             nameNode = root.path("metaData");
             System.out.println("code : "+nameNode.path("code").asText());
             System.out.println("message : "+nameNode.path("message").asText());

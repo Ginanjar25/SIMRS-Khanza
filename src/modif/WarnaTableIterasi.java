@@ -35,8 +35,8 @@ public class WarnaTableIterasi extends WarnaTable {
 
     /**
      * Teks kolom Iterasi.
-     * @param iter        side_db.resep_obat_info.iter pilihan dokter ("0","1","2")
-     * @param statusIter  permintaan_resep_iterasi_bpjs.status_iter bila resep ini hasil iterasi ("Iterasi Ke 1/2")
+     * @param iter        side_db.resep_obat_info.iter pilihan dokter ("0","1","2","3")
+     * @param statusIter  permintaan_resep_iterasi_bpjs.status_iter bila resep ini hasil iterasi ("Iterasi Ke 1/2/3")
      */
     public static String teks(String iter,String statusIter){
         if(statusIter!=null&&!statusIter.equals("")){
@@ -46,6 +46,8 @@ public class WarnaTableIterasi extends WarnaTable {
             return "Iterasi 1x";
         }else if("2".equals(iter)){
             return "Iterasi 2x";
+        }else if("3".equals(iter)){
+            return "Iterasi 3x";
         }
         return "";
     }

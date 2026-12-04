@@ -319,19 +319,19 @@ public final class ApotekBPJSCekReferensiObat extends javax.swing.JDialog {
                 @Override
                 public void insertUpdate(DocumentEvent e) {
                     if(Keyword.getText().length()>2){
-                        runBackground(() ->tampil(Keyword.getText(),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
+                        runBackground(() ->tampil(Jenis.getSelectedItem().toString().substring(0,1),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
                     }
                 }
                 @Override
                 public void removeUpdate(DocumentEvent e) {
                     if(Keyword.getText().length()>2){
-                        runBackground(() ->tampil(Keyword.getText(),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
+                        runBackground(() ->tampil(Jenis.getSelectedItem().toString().substring(0,1),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
                     }
                 }
                 @Override
                 public void changedUpdate(DocumentEvent e) {
                     if(Keyword.getText().length()>2){
-                        runBackground(() ->tampil(Keyword.getText(),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
+                        runBackground(() ->tampil(Jenis.getSelectedItem().toString().substring(0,1),Valid.SetTgl(Tanggal.getSelectedItem()+""),Keyword.getText()));
                     }
                 }
             });
