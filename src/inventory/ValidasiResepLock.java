@@ -17,8 +17,8 @@ import javax.swing.Timer;
  * Kunci yang tidak diperbarui lebih dari BATAS_MENIT dianggap basi (aplikasi crash/mati).
  */
 public final class ValidasiResepLock {
-    private static final int BATAS_MENIT=30;
-    private static final int HEARTBEAT_MS=5*60*1000;
+    private static final int BATAS_MENIT=5;
+    private static final int HEARTBEAT_MS=60*1000;
     private static final int ER_DUP_ENTRY=1062;
     private static final Connection koneksi=koneksiDB.condb();
 

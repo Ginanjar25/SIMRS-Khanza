@@ -364,6 +364,8 @@ public final class DlgReg extends javax.swing.JDialog {
         tbPetugas.setModel(tabMode);
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tabMode);
         tbPetugas.setRowSorter(sorter);
+        // urutan kolom dikunci: banyak kode membaca tbPetugas.getValueAt dengan indeks kolom tetap
+        tbPetugas.getTableHeader().setReorderingAllowed(false);
 
         tbPetugas.setPreferredScrollableViewportSize(new Dimension(800,800));
         tbPetugas.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);

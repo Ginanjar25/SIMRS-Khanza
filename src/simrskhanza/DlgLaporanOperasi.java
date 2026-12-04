@@ -455,7 +455,7 @@ public class DlgLaporanOperasi extends javax.swing.JDialog {
 
         PanelInput.setName("PanelInput"); // NOI18N
         PanelInput.setOpaque(false);
-        PanelInput.setPreferredSize(new java.awt.Dimension(560, 320));
+        PanelInput.setPreferredSize(new java.awt.Dimension(560, 655));
         PanelInput.setLayout(new java.awt.BorderLayout(1, 1));
 
         ChkInput.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/143.png"))); // NOI18N
@@ -484,7 +484,7 @@ public class DlgLaporanOperasi extends javax.swing.JDialog {
 
         FormInput.setBorder(null);
         FormInput.setName("FormInput"); // NOI18N
-        FormInput.setPreferredSize(new java.awt.Dimension(89, 500));
+        FormInput.setPreferredSize(new java.awt.Dimension(89, 630));
         FormInput.setLayout(null);
 
         label11.setText("Tanggal Jam Mulai :");
@@ -608,7 +608,6 @@ public class DlgLaporanOperasi extends javax.swing.JDialog {
         Laporan.setColumns(20);
         Laporan.setRows(5);
         Laporan.setName("Laporan"); // NOI18N
-        Laporan.setPreferredSize(new java.awt.Dimension(174, 164));
         scrollPane2.setViewportView(Laporan);
 
         FormInput.add(scrollPane2);
@@ -1635,7 +1634,7 @@ private void TNoRwKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TNo
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,320));
+            PanelInput.setPreferredSize(new Dimension(WIDTH,655));
             FormInput.setVisible(true);      
             ChkInput.setVisible(true);
         }else if(ChkInput.isSelected()==false){           
