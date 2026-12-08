@@ -132,6 +132,7 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
             + "<b>Buka</b> = dibuka manual (tetap buka walau jam praktik lewat), <b>Default</b> = mengikuti jadwal, "
             + "<b>Tutup</b> = antrean <b>DITUTUP</b> dengan alasan <b>Dokter Cuti</b> / <b>Pendaftaran Ditutup</b> (kartu dokter hilang "
             + "dari display FO dan tidak bisa dipilih di Daftar Onsite; klik Tutup lagi untuk mengganti alasan). "
+            + "Dokter <b>Default</b> yang jam praktiknya sudah lewat <b>ditutup otomatis</b>; pilih <b>Buka</b> bila masih menerima pasien. "
             + "Bisa juga tekan <b>B</b> / <b>D</b> / <b>T</b> pada baris terpilih.</body></html>");
         petunjuk.setBorder(BorderFactory.createEmptyBorder(6, 8, 2, 8));
 
@@ -200,24 +201,58 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         int tinggiLayar = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().height;
         setSize(LEBAR, Math.min(TINGGI, tinggiLayar - 20));
         setMinimumSize(new Dimension(460, 400));
+        // selama form terbuka, tiap 1 menit cek dokter Default yang jam praktiknya sudah lewat lalu tutup otomatis
+        cekOtomatis.setRepeats(true);
+        cekOtomatis.start();
+    }
+
+    private final javax.swing.Timer cekOtomatis = new javax.swing.Timer(60000, e -> muat(true));
+
+    @Override
+    public void dispose() {
+        cekOtomatis.stop();
+        super.dispose();
     }
 
     /** muat: ambil daftar dokter + poli hari ini dari anjungan (di belakang layar agar form tidak macet). */
     public void muat() {
+        muat(false);
+    }
+
+    /**
+     * muat; sebelum tabel diisi, dokter mode Default yang jam praktiknya sudah lewat ditutup otomatis.
+     * diam = true (dari timer): tanpa kursor tunggu / pesan error, dan tabel hanya dimuat ulang bila ada yang ditutup
+     * agar pilihan baris petugas tidak hilang tiap menit.
+     */
+    private void muat(final boolean diam) {
+        if (memuat) {
+            return;
+        }
         memuat = true;
-        LInfo.setText("Memuat dari anjungan...");
-        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        if (!diam) {
+            LInfo.setText("Memuat dari anjungan...");
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        }
         new SwingWorker<Object[], Void>() {
             @Override protected Object[] doInBackground() throws Exception {
-                return new Object[]{antriPoli.daftarAntreanHariIni(), antriPoli.bukaManualHariIni(), antriPoli.alasanTutupHariIni()};
+                JSONArray daftar = antriPoli.daftarAntreanHariIni();
+                Map<String, String[]> bukaManual = antriPoli.bukaManualHariIni();
+                Map<String, String> alasanTutup = antriPoli.alasanTutupHariIni();
+                int ditutup = tutupJamLewat(daftar, bukaManual, alasanTutup);
+                return new Object[]{daftar, bukaManual, alasanTutup, ditutup};
             }
             @SuppressWarnings("unchecked")
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
                 try {
                     Object[] hasil = get();
-                    isiTabel((JSONArray) hasil[0], (Map<String, String[]>) hasil[1], (Map<String, String>) hasil[2]);
+                    if (!diam || (Integer) hasil[3] > 0) {
+                        isiTabel((JSONArray) hasil[0], (Map<String, String[]>) hasil[1], (Map<String, String>) hasil[2]);
+                    }
                 } catch (Exception e) {
+                    if (diam) {
+                        return; // cek tiap menit: gagal diam saja agar konsol tidak penuh, dicoba lagi menit berikutnya
+                    }
                     Throwable sebab = e.getCause() != null ? e.getCause() : e;
                     LInfo.setText("Gagal memuat.");
                     JOptionPane.showMessageDialog(DlgAntreanDokterOnOff.this,
@@ -233,21 +268,69 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         }.execute();
     }
 
+    /**
+     * Tutup otomatis dokter mode Default (belum ditutup, tidak dibuka manual) yang jam selesai praktiknya sudah lewat
+     * menurut jam server database. Data daftar & alasanTutup ikut diperbarui agar tabel langsung benar.
+     * Jadwal lewat tengah malam (jam selesai <= jam mulai) dilewati. Dipanggil di thread latar.
+     */
+    private int tutupJamLewat(JSONArray daftar, Map<String, String[]> bukaManual, Map<String, String> alasanTutup) {
+        String sekarang = antriPoli.jamServer();
+        if (sekarang.length() < 5) {
+            return 0;
+        }
+        int jumlah = 0;
+        for (int i = 0; i < daftar.length(); i++) {
+            JSONObject d = daftar.optJSONObject(i);
+            if (d == null || d.optBoolean("ditutup")) continue;
+            String kunci = d.optString("kd_poli") + "|" + d.optString("kd_dokter");
+            String mulai = jam5(d.optString("jam_mulai")), selesai = jam5(d.optString("jam_selesai"));
+            if (bukaManual.containsKey(kunci) || selesai.isEmpty() || selesai.compareTo(mulai) <= 0 || sekarang.compareTo(selesai) < 0) {
+                continue;
+            }
+            try {
+                if (antriPoli.tutupOtomatis(d.optString("kd_poli"), d.optString("kd_dokter"))) {
+                    d.put("ditutup", true);
+                    d.put("ditutup_oleh", AntrianPoli.ALASAN_OTOMATIS);
+                    d.put("jam_tutup", sekarang);
+                    alasanTutup.put(kunci, AntrianPoli.ALASAN_OTOMATIS);
+                    jumlah++;
+                }
+            } catch (Exception e) {
+                // gagal diam saja (berjalan tiap menit), dicoba lagi pada pemeriksaan berikutnya
+            }
+        }
+        return jumlah;
+    }
+
+    /** "08:00:00" / "8:00" → "08:00"; kosong bila bukan jam. */
+    private static String jam5(String jam) {
+        jam = jam == null ? "" : jam.trim();
+        if (jam.matches("\\d:\\d{2}.*")) {
+            jam = "0" + jam;
+        }
+        return jam.matches("\\d{2}:\\d{2}.*") ? jam.substring(0, 5) : "";
+    }
+
     private void isiTabel(JSONArray daftar, Map<String, String[]> bukaManual, Map<String, String> alasanTutup) {
         model.setRowCount(0);
         kode.clear();
-        int buka = 0, tutup = 0, manual = 0, cuti = 0, selesai = 0;
+        int buka = 0, tutup = 0, manual = 0, cuti = 0, selesai = 0, otomatis = 0;
         for (int i = 0; i < daftar.length(); i++) {
             JSONObject d = daftar.optJSONObject(i);
             if (d == null) continue;
             String kdPoli = d.optString("kd_poli"), kdDokter = d.optString("kd_dokter");
             boolean jadwalBuka = d.optBoolean("jadwal_buka");
             String[] manualBuka = bukaManual.get(kdPoli + "|" + kdDokter);
-            String mode, ket, alasan = "";
-            if (d.optBoolean("ditutup")) {
+            String mode, ket, alasan = alasanTutup.containsKey(kdPoli + "|" + kdDokter) ? alasanTutup.get(kdPoli + "|" + kdDokter) : "";
+            if (d.optBoolean("ditutup") && AntrianPoli.ALASAN_OTOMATIS.equals(alasan)) {
+                // ditutup sistem karena jam praktik lewat: pilihan tetap Default (bukan override petugas)
+                mode = DEFAULT;
+                ket = "Tutup otomatis (jam praktik lewat) • " + d.optString("jam_tutup");
+                tutup++;
+                otomatis++;
+            } else if (d.optBoolean("ditutup")) {
                 mode = TUTUP;
                 String oleh = d.optString("ditutup_oleh");
-                alasan = alasanTutup.containsKey(kdPoli + "|" + kdDokter) ? alasanTutup.get(kdPoli + "|" + kdDokter) : "";
                 ket = (alasan.isEmpty() ? "Ditutup manual" : namaAlasan(alasan) + " • ditutup")
                     + " • " + d.optString("jam_tutup") + (oleh.isEmpty() ? "" : " oleh " + oleh);
                 tutup++;
@@ -258,13 +341,16 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                     selesai++;
                 }
             } else if (manualBuka != null) {
+                alasan = "";
                 mode = BUKA;
                 ket = "Dibuka manual • " + manualBuka[0] + (manualBuka[1] == null || manualBuka[1].isEmpty() ? "" : " oleh " + manualBuka[1]);
                 buka++;
                 manual++;
             } else {
+                alasan = "";
                 mode = DEFAULT;
-                ket = jadwalBuka ? "Anjungan buka (sesuai jadwal)" : "Jam praktik sudah lewat (sesuai jadwal)";
+                String selesaiJam = jam5(d.optString("jam_selesai"));
+                ket = "Anjungan buka (sesuai jadwal" + (selesaiJam.isEmpty() ? "" : ", tutup otomatis " + selesaiJam) + ")";
                 buka++;
             }
             model.addRow(new Object[]{mode, d.optString("nm_poli"), d.optString("nm_dokter"),
@@ -272,7 +358,7 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
             kode.add(new String[]{kdPoli, kdDokter});
         }
         LInfo.setText("<html>Total: <b>" + daftar.length() + "</b> dokter &nbsp;&bull;&nbsp; Buka: <b>" + buka
-            + "</b> &nbsp;&bull;&nbsp; Tutup: <b>" + tutup + "</b>" + (tutup == 0 ? "" : " (Cuti " + cuti + ", Pendaftaran Ditutup " + selesai + ")")
+            + "</b> &nbsp;&bull;&nbsp; Tutup: <b>" + tutup + "</b>" + (tutup == 0 ? "" : " (Otomatis " + otomatis + ", Cuti " + cuti + ", Pendaftaran Ditutup " + selesai + ")")
             + " &nbsp;&bull;&nbsp; Override manual: <b>" + manual + "</b></html>");
         saring();
     }
@@ -397,8 +483,8 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                 @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
                     String mode = String.valueOf(e.getValue(KOL_AKSES)), alasan = String.valueOf(e.getValue(KOL_ALASAN));
                     switch (status) {
-                        case 1: return !TUTUP.equals(mode);
-                        case 2: return TUTUP.equals(mode);
+                        case 1: return !TUTUP.equals(mode) && !AntrianPoli.ALASAN_OTOMATIS.equals(alasan);
+                        case 2: return TUTUP.equals(mode) || AntrianPoli.ALASAN_OTOMATIS.equals(alasan);
                         case 3: return TUTUP.equals(mode) && AntrianPoli.ALASAN_CUTI.equals(alasan);
                         case 4: return TUTUP.equals(mode) && AntrianPoli.ALASAN_SELESAI.equals(alasan);
                         default: return !DEFAULT.equals(mode);
@@ -413,8 +499,10 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         if (pilih) {
             return tabel.getSelectionBackground();
         }
-        String mode = String.valueOf(model.getValueAt(tabel.convertRowIndexToModel(barisTampil), KOL_AKSES));
-        return TUTUP.equals(mode) ? new Color(255, 240, 240) : barisTampil % 2 == 0 ? Color.WHITE : new Color(247, 249, 251);
+        int b = tabel.convertRowIndexToModel(barisTampil);
+        String mode = String.valueOf(model.getValueAt(b, KOL_AKSES));
+        return TUTUP.equals(mode) ? new Color(255, 240, 240)
+            : AntrianPoli.ALASAN_OTOMATIS.equals(model.getValueAt(b, KOL_ALASAN)) ? new Color(242, 242, 242) : barisTampil % 2 == 0 ? Color.WHITE : new Color(247, 249, 251);
     }
 
     /** Kolom Akses Anjungan: tiga tombol bersambung Buka | Default | Tutup, yang aktif diberi warna. */
@@ -492,8 +580,8 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
             String mode = String.valueOf(model.getValueAt(b, KOL_AKSES));
             String dokter = String.valueOf(model.getValueAt(b, KOL_DOKTER)), poli = String.valueOf(model.getValueAt(b, KOL_POLI)),
                 jam = String.valueOf(model.getValueAt(b, KOL_JAM)), ket = String.valueOf(model.getValueAt(b, KOL_KET));
-            boolean jadwalBuka = Boolean.TRUE.equals(model.getValueAt(b, KOL_JADWAL));
-            String warna = TUTUP.equals(mode) ? "#c62828" : BUKA.equals(mode) ? "#16805a" : jadwalBuka ? "#16805a" : "#6e6e6e";
+            boolean otomatis = AntrianPoli.ALASAN_OTOMATIS.equals(model.getValueAt(b, KOL_ALASAN));
+            String warna = TUTUP.equals(mode) ? "#c62828" : otomatis ? "#6e6e6e" : "#16805a";
             String teks = "<html><b>" + html(dokter) + "</b><br>" + html(poli) + " &middot; " + html(jam)
                 + "<br><font color='" + warna + "'>&#9679; " + html(ket) + "</font></html>";
             Component k = super.getTableCellRendererComponent(t, teks, pilih, fokus, r, c);

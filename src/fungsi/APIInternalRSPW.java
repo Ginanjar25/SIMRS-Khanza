@@ -151,13 +151,10 @@ public class APIInternalRSPW {
     }
 
     /**
-     * Catat jejak cetak barcode rajal di konsol dan tabel side_db.trackerjson (modul CETAK_LABEL_RAJAL).
+     * Catat jejak cetak barcode rajal di tabel side_db.trackerjson (modul CETAK_LABEL_RAJAL), tanpa tulisan di konsol.
      * httpKode / durasiMs boleh null.
      */
     private void lacakCetak(String no_rawat, String tahap, Integer httpKode, Integer durasiMs, String isi) {
-        System.out.println("[" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(new java.util.Date()) + "] "
-            + "Cetak Label Rajal " + no_rawat + " " + tahap
-            + (httpKode == null ? "" : " HTTP " + httpKode) + (durasiMs == null ? "" : " (" + durasiMs + " ms)") + " : " + isi);
         modif.TrackerJson.catat("CETAK_LABEL_RAJAL", no_rawat, tahap, link, httpKode, durasiMs, isi);
     }
 

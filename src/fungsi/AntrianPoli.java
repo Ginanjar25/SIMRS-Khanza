@@ -496,7 +496,59 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
         ") ENGINE=InnoDB";
 
     public static final String AKSES_BUKA = "BUKA", AKSES_DEFAULT = "DEFAULT", AKSES_TUTUP = "TUTUP";
-    public static final String ALASAN_CUTI = "CUTI", ALASAN_SELESAI = "SELESAI";
+    public static final String ALASAN_CUTI = "CUTI", ALASAN_SELESAI = "SELESAI", ALASAN_OTOMATIS = "OTOMATIS";
+
+    // jamServer: jam database saat ini (HH:mm), agar semua PC memakai jam yang sama.
+    public String jamServer() {
+        return Sequel.cariIsi("select time_format(current_time(), '%H:%i')");
+    }
+
+    // tutupOtomatis: tutup antrean dokter + poli hari ini karena jam praktik sudah lewat (mode Default).
+    // Tidak menimpa pilihan petugas: dilewati bila hari ini sudah ada baris tutup atau buka manual.
+    // Mengembalikan true bila antrean benar-benar ditutup oleh panggilan ini.
+    public boolean tutupOtomatis(String kd_poli, String kd_dokter) throws Exception {
+        kd_poli = kd_poli.trim();
+        kd_dokter = kd_dokter.trim();
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.execute(DDL_TUTUP_ANTREAN);
+            st.execute(DDL_BUKA_ANTREAN);
+            st.execute(DDL_ALASAN_TUTUP);
+        }
+        int jumlah;
+        try (PreparedStatement p = koneksi.prepareStatement(
+                "INSERT IGNORE INTO side_db.anjungan_tutup_antrean (kd_poli, kd_dokter, ditutup_oleh, tanggal, jam_tutup) " +
+                "SELECT ?, ?, ?, CURDATE(), NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM side_db.anjungan_buka_antrean " +
+                "WHERE tanggal = CURDATE() AND kd_poli = ? AND kd_dokter = ?)")) {
+            p.setString(1, kd_poli);
+            p.setString(2, kd_dokter);
+            p.setString(3, ALASAN_OTOMATIS);
+            p.setString(4, kd_poli);
+            p.setString(5, kd_dokter);
+            jumlah = p.executeUpdate();
+        }
+        if (jumlah == 0) {
+            return false;
+        }
+        try (PreparedStatement p = koneksi.prepareStatement(
+                "REPLACE INTO side_db.anjungan_tutup_alasan (tanggal, kd_poli, kd_dokter, alasan) VALUES (CURDATE(), ?, ?, ?)")) {
+            p.setString(1, kd_poli);
+            p.setString(2, kd_dokter);
+            p.setString(3, ALASAN_OTOMATIS);
+            p.executeUpdate();
+        }
+        if (!linkAnjungan.isEmpty()) {
+            JSONObject body = new JSONObject();
+            body.put("kd_poli", kd_poli);
+            body.put("kd_dokter", kd_dokter);
+            body.put("tutup", true);
+            body.put("buka", false);
+            body.put("akses", AKSES_TUTUP);
+            body.put("alasan", ALASAN_OTOMATIS);
+            body.put("otomatis", true);
+            kirimPOST(new URL(linkAnjungan + "/tutup"), body.toString());
+        }
+        return true;
+    }
 
     // setAksesAntrean tanpa alasan (tutup tanpa keterangan cuti / selesai).
     public void setAksesAntrean(String kd_poli, String kd_dokter, String mode) throws Exception {

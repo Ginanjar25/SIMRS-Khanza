@@ -29,7 +29,7 @@ public class TrackerJson {
         " KEY idx_no_rawat (no_rawat)," +
         " KEY idx_waktu (waktu)" +
         ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-    private static boolean tabelSiap = false;
+    private static boolean tabelSiap = false, galatDitulis = false;
 
     /**
      * Simpan satu jejak. httpKode / durasiMs boleh null (misal tahap SEBELUM).
@@ -59,7 +59,11 @@ public class TrackerJson {
             ps.setString(9, potong(akses.getkode(), 30));
             ps.executeUpdate();
         } catch (Exception e) {
-            System.out.println("Notifikasi TrackerJson : " + e);
+            // cukup sekali per aplikasi dibuka, agar konsol tidak penuh bila tabel bermasalah
+            if (!galatDitulis) {
+                galatDitulis = true;
+                System.out.println("Notifikasi TrackerJson : " + e);
+            }
         } finally {
             try {
                 if (ps != null) {
