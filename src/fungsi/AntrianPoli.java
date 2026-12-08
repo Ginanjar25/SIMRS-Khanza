@@ -466,26 +466,9 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
 
     // setAntreanTutup: tutup (tutup = true) atau buka kembali antrean dokter + poli hari ini, tanpa dialog.
     // Status tersimpan di database; kabar ke anjungan hanya mempercepat layar FO (gagal = diam).
+    // Sama dengan setAksesAntrean(TUTUP tanpa alasan / DEFAULT), agar buka manual & alasan ikut dibersihkan.
     public void setAntreanTutup(String kd_poli, String kd_dokter, boolean tutup) throws Exception {
-        try (java.sql.Statement st = koneksi.createStatement()) {
-            st.execute(DDL_TUTUP_ANTREAN);
-        }
-        String sql = tutup
-            ? "INSERT IGNORE INTO side_db.anjungan_tutup_antrean (kd_poli, kd_dokter, ditutup_oleh, tanggal, jam_tutup) VALUES (?, ?, ?, CURDATE(), NOW())"
-            : "DELETE FROM side_db.anjungan_tutup_antrean WHERE kd_poli = ? AND kd_dokter = ? AND tanggal = CURDATE()";
-        try (PreparedStatement p = koneksi.prepareStatement(sql)) {
-            p.setString(1, kd_poli.trim());
-            p.setString(2, kd_dokter.trim());
-            if (tutup) p.setString(3, akses.getkode());
-            p.executeUpdate();
-        }
-        if (!linkAnjungan.isEmpty()) {
-            JSONObject body = new JSONObject();
-            body.put("kd_poli", kd_poli.trim());
-            body.put("kd_dokter", kd_dokter.trim());
-            body.put("tutup", tutup);
-            kirimPOST(new URL(linkAnjungan + "/tutup"), body.toString());
-        }
+        setAksesAntrean(kd_poli, kd_dokter, tutup ? AKSES_TUTUP : AKSES_DEFAULT);
     }
 
     // ---- Buka manual antrean dokter hari ini (override "Buka" di form Antrean Dokter) ----
@@ -501,18 +484,38 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
         " PRIMARY KEY (tanggal, kd_poli, kd_dokter)" +
         ") ENGINE=InnoDB";
 
+    // Alasan antrean ditutup manual (CUTI / SELESAI). Tabel terpisah, bukan kolom baru di anjungan_tutup_antrean,
+    // agar insert aplikasi anjungan ke tabel itu tidak terganggu. Baris ikut dihapus saat akses diubah.
+    private static final String DDL_ALASAN_TUTUP =
+        "CREATE TABLE IF NOT EXISTS side_db.anjungan_tutup_alasan (" +
+        " tanggal DATE NOT NULL," +
+        " kd_poli VARCHAR(5) NOT NULL," +
+        " kd_dokter VARCHAR(20) NOT NULL," +
+        " alasan VARCHAR(20) NOT NULL DEFAULT ''," +
+        " PRIMARY KEY (tanggal, kd_poli, kd_dokter)" +
+        ") ENGINE=InnoDB";
+
     public static final String AKSES_BUKA = "BUKA", AKSES_DEFAULT = "DEFAULT", AKSES_TUTUP = "TUTUP";
+    public static final String ALASAN_CUTI = "CUTI", ALASAN_SELESAI = "SELESAI";
+
+    // setAksesAntrean tanpa alasan (tutup tanpa keterangan cuti / selesai).
+    public void setAksesAntrean(String kd_poli, String kd_dokter, String mode) throws Exception {
+        setAksesAntrean(kd_poli, kd_dokter, mode, "");
+    }
 
     // setAksesAntrean: atur akses anjungan dokter + poli hari ini, tanpa dialog.
-    // BUKA = dibuka manual, DEFAULT = mengikuti jadwal (kedua tabel dikosongkan), TUTUP = ditutup manual.
-    public void setAksesAntrean(String kd_poli, String kd_dokter, String mode) throws Exception {
+    // BUKA = dibuka manual, DEFAULT = mengikuti jadwal (kedua tabel dikosongkan), TUTUP = ditutup manual
+    // dengan alasan ALASAN_CUTI / ALASAN_SELESAI (boleh kosong).
+    public void setAksesAntrean(String kd_poli, String kd_dokter, String mode, String alasan) throws Exception {
         kd_poli = kd_poli.trim();
         kd_dokter = kd_dokter.trim();
+        alasan = AKSES_TUTUP.equals(mode) && alasan != null ? alasan.trim() : "";
         try (java.sql.Statement st = koneksi.createStatement()) {
             st.execute(DDL_TUTUP_ANTREAN);
             st.execute(DDL_BUKA_ANTREAN);
+            st.execute(DDL_ALASAN_TUTUP);
         }
-        for (String tabel : new String[]{"anjungan_tutup_antrean", "anjungan_buka_antrean"}) {
+        for (String tabel : new String[]{"anjungan_tutup_antrean", "anjungan_buka_antrean", "anjungan_tutup_alasan"}) {
             try (PreparedStatement p = koneksi.prepareStatement(
                     "DELETE FROM side_db." + tabel + " WHERE kd_poli = ? AND kd_dokter = ? AND tanggal = CURDATE()")) {
                 p.setString(1, kd_poli);
@@ -533,6 +536,15 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
                 p.executeUpdate();
             }
         }
+        if (!alasan.isEmpty()) {
+            try (PreparedStatement p = koneksi.prepareStatement(
+                    "INSERT IGNORE INTO side_db.anjungan_tutup_alasan (tanggal, kd_poli, kd_dokter, alasan) VALUES (CURDATE(), ?, ?, ?)")) {
+                p.setString(1, kd_poli);
+                p.setString(2, kd_dokter);
+                p.setString(3, alasan);
+                p.executeUpdate();
+            }
+        }
         if (!linkAnjungan.isEmpty()) {
             JSONObject body = new JSONObject();
             body.put("kd_poli", kd_poli);
@@ -540,8 +552,25 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
             body.put("tutup", AKSES_TUTUP.equals(mode));
             body.put("buka", AKSES_BUKA.equals(mode));
             body.put("akses", mode);
+            body.put("alasan", alasan);
             kirimPOST(new URL(linkAnjungan + "/tutup"), body.toString());
         }
+    }
+
+    // alasanTutupHariIni: alasan antrean ditutup hari ini, kunci "kd_poli|kd_dokter" → CUTI / SELESAI.
+    public java.util.Map<String, String> alasanTutupHariIni() throws Exception {
+        java.util.Map<String, String> hasil = new java.util.HashMap<>();
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.execute(DDL_ALASAN_TUTUP);
+        }
+        try (PreparedStatement p = koneksi.prepareStatement(
+                "SELECT kd_poli, kd_dokter, alasan FROM side_db.anjungan_tutup_alasan WHERE tanggal = CURDATE()");
+             ResultSet r = p.executeQuery()) {
+            while (r.next()) {
+                hasil.put(r.getString(1) + "|" + r.getString(2), r.getString(3));
+            }
+        }
+        return hasil;
     }
 
     // bukaManualHariIni: antrean yang dibuka manual hari ini, kunci "kd_poli|kd_dokter" → {jam (HH:mm), oleh}.

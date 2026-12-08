@@ -1625,14 +1625,19 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     //System.out.println(kd_pj);
                     //System.out.println(hargakamar);
 
+                    // tanggal & jam masuk diambil sekali saat tombol ditekan (realtime), agar keduanya selalu cocok.
+                    // Sebelumnya jam memakai variabel "now" yang hanya diperbarui saat form dibuka / dikosongkan.
+                    String waktuMasuk = dateFormat.format(new Date());
+                    String tglMasuk = waktuMasuk.substring(0, 10), jamMasuk = waktuMasuk.substring(11, 19);
+
                     if (Sequel.menyimpantf("kamar_inap", "'" + NoRw.getText() + "','"
                             + KdKamar.getText() + "','" + hargakmr2 + "','"
                             + Diagnosa.getText() + "','"
                             + diagakir + "','"
 //                            + Valid.SetTgl(DTPTgl.getSelectedItem() + "") + "','"
 //                            + tbObat.getValueAt(tbObat.getSelectedRow(),9).toString() + "','"
-                            + dateFormat2.format(new Date()) + "','"
-                            + now.substring(11, 13) + ":" + now.substring(14, 16) + ":" + now.substring(17, 19)
+                            + tglMasuk + "','"
+                            + jamMasuk
                             + "','0000-00-00','00:00:00','" + jml_hari + "','"
                             + hargakmr2 + "','-'", "No.Rawat") == true) {
                         Sequel.mengedit("reg_periksa", "no_rawat='" + NoRw.getText() + "'", "status_lanjut='Ranap'");
@@ -1646,7 +1651,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         }
                         
                         Sequel.menyimpan("side_db.detail_pindah_kamar",
-                                "'" + NoRw.getText() + "','" + KdKamar.getText() + "','" + dateFormat2.format(new Date()) + "','" + now.substring(11, 13) + ":" + now.substring(14, 16) + ":" + now.substring(17, 19) + "','" + dateFormat2.format(new Date()) + "','" + hargakmr2 + "','"+titip_kamar+"','-'", "No.Rawat");
+                                "'" + NoRw.getText() + "','" + KdKamar.getText() + "','" + tglMasuk + "','" + jamMasuk + "','" + tglMasuk + "','" + hargakmr2 + "','"+titip_kamar+"','-'", "No.Rawat");
                         JOptionPane.showMessageDialog(rootPane, "Berhasil menginapkan pasien " + NmPasien.getText());
                         tampil();
                     }

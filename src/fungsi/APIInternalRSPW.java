@@ -93,33 +93,45 @@ public class APIInternalRSPW {
                 connection.setDoOutput(true);
 
                 String jsonInputString = jsonBody.toString();
+                // tracker sebelum cetak: JSON yang dikirim ke printer rajal
+                long mulai = System.currentTimeMillis();
+                lacakCetak(no_rawat, "SEBELUM", null, null, jsonInputString);
                 try (OutputStream os = connection.getOutputStream()) {
                     byte[] input = jsonInputString.getBytes("utf-8");
                     os.write(input, 0, input.length);
                 }
                 int responseCode = connection.getResponseCode();
-                if (responseCode == HttpURLConnection.HTTP_OK) {
-                    StringBuilder response = new StringBuilder();
-                    try (BufferedReader br = new BufferedReader(new InputStreamReader(connection.getInputStream(), "utf-8"))) {
+                // jawaban dibaca juga saat gagal (error stream) agar penyebabnya tercatat
+                StringBuilder response = new StringBuilder();
+                java.io.InputStream masuk = responseCode < 400 ? connection.getInputStream() : connection.getErrorStream();
+                if (masuk != null) {
+                    try (BufferedReader br = new BufferedReader(new InputStreamReader(masuk, "utf-8"))) {
                         String line;
                         while ((line = br.readLine()) != null) {
                             response.append(line.trim());
                         }
                     }
+                }
+                // tracker sesudah cetak: kode HTTP, isi jawaban, lama proses
+                lacakCetak(no_rawat, "SESUDAH", responseCode, (int) (System.currentTimeMillis() - mulai), response.toString());
+                if (responseCode == HttpURLConnection.HTTP_OK) {
                     // Parse JSON
                     JSONObject json = new JSONObject(response.toString());
-                    System.out.println("Cetak Label Rajal : " +json);
                     if (json.has("success") && json.getBoolean("success")) {
                         // Simpan ke DB
                         if (!Sequel.cariIsi("select status from antripoli where no_rawat=?", no_rawat).equals("2")) {
                             Sequel.mengedit("antripoli", "no_rawat = ?", "status=?, updated_at = now() ", 2, new String[]{"1", no_rawat});
                         }
-
+                        lacakCetak(no_rawat, "HASIL", responseCode, null, "berhasil");
+                    } else {
+                        lacakCetak(no_rawat, "HASIL", responseCode, null, "printer menjawab gagal (success bukan true)");
                     }
                 } else {
-                    System.out.println("Gagal mengirim request. Kode HTTP: " + responseCode);
+                    lacakCetak(no_rawat, "HASIL", responseCode, null, "gagal, kode HTTP " + responseCode);
                 }
             } catch (Exception e) {
+                // sebelumnya diam; dicatat agar kegagalan (printer mati, timeout, JSON tidak valid) terlihat
+                lacakCetak(no_rawat, "HASIL", null, null, "error : " + e);
             }
 
         } catch (Exception e) {
@@ -136,6 +148,17 @@ public class APIInternalRSPW {
                 ex.printStackTrace();
             }
         }
+    }
+
+    /**
+     * Catat jejak cetak barcode rajal di konsol dan tabel side_db.trackerjson (modul CETAK_LABEL_RAJAL).
+     * httpKode / durasiMs boleh null.
+     */
+    private void lacakCetak(String no_rawat, String tahap, Integer httpKode, Integer durasiMs, String isi) {
+        System.out.println("[" + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS").format(new java.util.Date()) + "] "
+            + "Cetak Label Rajal " + no_rawat + " " + tahap
+            + (httpKode == null ? "" : " HTTP " + httpKode) + (durasiMs == null ? "" : " (" + durasiMs + " ms)") + " : " + isi);
+        modif.TrackerJson.catat("CETAK_LABEL_RAJAL", no_rawat, tahap, link, httpKode, durasiMs, isi);
     }
 
     public static String URLPRINTERRAJAL() {
