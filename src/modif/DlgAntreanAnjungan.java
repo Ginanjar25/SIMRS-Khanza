@@ -104,8 +104,12 @@ public class DlgAntreanAnjungan extends JDialog {
         CmbDokter.setToolTipText("Ketik sebagian nama dokter untuk mencari");
         FormInput.add(CmbDokter);
         FormInput.add(UI.label("Status :",630,10,50));
+        // urutan pilihan : Belum Selesai, Semua, lalu tiap status_fo
         CmbStatus.addItem("Belum Selesai");
         CmbStatus.addItem("Semua");
+        for(String status:new String[]{"MENUNGGU","DIPANGGIL","DILAYANI","SELESAI","BATAL"}){
+            CmbStatus.addItem(status);
+        }
         CmbStatus.setBounds(683,10,120,23);
         FormInput.add(CmbStatus);
 
@@ -213,12 +217,12 @@ public class DlgAntreanAnjungan extends JDialog {
     /** Memuat tiket di background supaya layar tidak berhenti saat refresh otomatis. */
     private void tampil(){
         final String poli=politampil,dokter=doktertampil;
-        final boolean semua=CmbStatus.getSelectedIndex()==1;
+        final String status=CmbStatus.getSelectedIndex()==0?"":CmbStatus.getSelectedIndex()==1?"SEMUA":CmbStatus.getSelectedItem().toString();
         final int urutan=++urutanmuat;
         new SwingWorker<List<TiketAnjungan>,Void>() {
             @Override
             protected List<TiketAnjungan> doInBackground() throws Exception {
-                return registrasi.daftarTiket(poli,dokter,semua);
+                return registrasi.daftarTiket(poli,dokter,status);
             }
 
             @Override

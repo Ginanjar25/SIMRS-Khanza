@@ -57,6 +57,8 @@ public class AnjunganDlgReg {
     private boolean[] kuncisebelumtiket;
     private Color warnanoreg;
     private boolean daritiket=false;
+    // No.Reg Booking Registrasi yang dipakai simpan, dipilih petugas di cekSebelumSimpan()
+    private String noregbooking="";
     private widget.Button btnAntrean,btnLepas;
     private widget.Label labelTiket;
 
@@ -291,6 +293,8 @@ public class AnjunganDlgReg {
             JOptionPane.showMessageDialog(f.dialog,tiket.isBpjs()?"Tiket BPJS wajib memakai jenis bayar BPJS..!!":"Tiket Umum/Asuransi tidak boleh memakai jenis bayar BPJS..!!");
             terapkan();
             return false;
+        }else if(!pilihBooking()){
+            return false;
         }
 
         String sama="";
@@ -340,15 +344,42 @@ public class AnjunganDlgReg {
     }
 
     /**
+     * Pasien tiket Onsite punya Booking Registrasi hari ini di dokter + poli yang sama yang belum didaftarkan :
+     * petugas memilih mendaftarkan memakai No.Reg booking (booking menjadi Terdaftar) atau registrasi Onsite dengan No.Reg baru.
+     * @return false bila petugas membatalkan simpan
+     */
+    private boolean pilihBooking(){
+        noregbooking="";
+        if(tiket.isNoRegTetap()){
+            return true;
+        }
+        String[] booking=registrasi.bookingHariIni(f.norm.getText(),tiket.kddokter,tiket.kdpoli);
+        if(booking==null){
+            return true;
+        }
+        int pilihan=JOptionPane.showConfirmDialog(f.dialog,"Pasien "+f.pasien.getText()+" punya Booking Registrasi hari ini di dokter dan poli yang sama\n"+
+            "dengan No.Reg "+booking[0]+" ("+booking[1]+") yang belum didaftarkan.\n\n"+
+            "Ya : daftarkan memakai No.Reg booking "+booking[0]+", booking menjadi Terdaftar\n"+
+            "Tidak : daftarkan sebagai Onsite dengan No.Reg "+f.noreg.getText()+", booking tetap Belum\n"+
+            "Batal : tidak jadi menyimpan","Booking Registrasi",JOptionPane.YES_NO_CANCEL_OPTION);
+        if(pilihan==JOptionPane.YES_OPTION){
+            noregbooking=booking[0];
+            f.noreg.setText(booking[0]);
+            return true;
+        }
+        return pilihan==JOptionPane.NO_OPTION;
+    }
+
+    /**
      * Simpan reg_periksa dan menautkan tiket dalam satu transaksi.
      * @param regperiksa isi reg_periksa, urutan sama dengan insert DlgReg
      */
     public boolean simpan(String[] regperiksa){
         f.dialog.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        String norawat=registrasi.simpan(tiket,regperiksa,akses.getkode());
+        String norawat=registrasi.simpan(tiket,regperiksa,akses.getkode(),noregbooking);
         f.dialog.setCursor(Cursor.getDefaultCursor());
         if(norawat.equals("")){
-            if(registrasi.isNoRegTerpakai()){
+            if(registrasi.isNoRegTerpakai()&&noregbooking.equals("")){
                 // No.Reg dari isNumber() keburu dipakai petugas lain : hitung ulang, petugas cukup simpan lagi
                 f.hitungnomor.run();
                 JOptionPane.showMessageDialog(f.dialog,registrasi.getPesan()+", No.Reg diperbarui menjadi "+f.noreg.getText()+". Silahkan cek lalu simpan lagi..!!");
