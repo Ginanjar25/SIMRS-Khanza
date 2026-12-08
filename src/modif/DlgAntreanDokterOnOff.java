@@ -8,8 +8,10 @@ import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.swing.BorderFactory;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
@@ -28,19 +30,26 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Antrean Dokter Hari Ini (On/Off): perawat rawat jalan membuka / menutup antrean dokter + poli hari ini.
+ * Antrean Dokter Hari Ini (Akses Anjungan): perawat rawat jalan mengatur akses anjungan tiap dokter + poli hari ini.
  *
- * Daftar diambil dari anjungan (GET {URLAPIANTRIAN}/tutup): hanya dokter + poli yang ada di jadwal hari ini.
- * Kolom "Buka" dicentang = antrean buka. Hilangkan centang = antrean DITUTUP: kartu dokter hilang dari layar
- * display FO dan dokter tidak bisa dipilih di menu Daftar Onsite anjungan. Status tersimpan di
- * side_db.anjungan_tutup_antrean dan hanya berlaku hari ini.
+ * Daftar diambil dari anjungan (GET {URLAPIANTRIANANJUNGAN}/tutup, lihat SettingAnjungan.urlAntreanAnjungan): hanya dokter + poli yang ada di jadwal hari ini.
+ * Tiap dokter punya tiga pilihan:
+ * - Buka    = dibuka manual (side_db.anjungan_buka_antrean), tetap buka walau jam praktik sudah lewat.
+ * - Default = mengikuti jadwal praktik (tidak ada baris di kedua tabel).
+ * - Tutup   = ditutup manual (side_db.anjungan_tutup_antrean): kartu dokter hilang dari layar display FO dan
+ *             dokter tidak bisa dipilih di menu Daftar Onsite anjungan.
+ * Semua pilihan hanya berlaku hari ini; besok kembali ke Default.
  *
  * Form ini dibuat dengan kode (tanpa .form NetBeans).
  */
 public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
-    private static final int KOL_BUKA = 0, KOL_POLI = 1, KOL_DOKTER = 2, KOL_JAM = 3, KOL_PASIEN = 4, KOL_KET = 5;
-    /** ukuran form seukuran layar hp (potret) */
-    private static final int LEBAR = 420, TINGGI = 720;
+    private static final int KOL_AKSES = 0, KOL_POLI = 1, KOL_DOKTER = 2, KOL_JAM = 3, KOL_PASIEN = 4, KOL_KET = 5, KOL_JADWAL = 6;
+    private static final String BUKA = AntrianPoli.AKSES_BUKA, DEFAULT = AntrianPoli.AKSES_DEFAULT, TUTUP = AntrianPoli.AKSES_TUTUP;
+    private static final String[] PILIHAN = {BUKA, DEFAULT, TUTUP}, LABEL_PILIHAN = {"Buka", "Default", "Tutup"};
+    private static final int LEBAR = 560, TINGGI = 720, LEBAR_TOMBOL = 186;
+
+    private static final Color HIJAU = new Color(22, 128, 90), MERAH = new Color(210, 50, 50),
+        BIRU_MUDA = new Color(214, 232, 250), GARIS = new Color(200, 205, 210);
 
     private final AntrianPoli antriPoli = new AntrianPoli();
     private final List<String[]> kode = new ArrayList<>(); // per baris model: {kd_poli, kd_dokter}
@@ -48,60 +57,62 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
     private final widget.Table tabel = new widget.Table();
     private final TableRowSorter<DefaultTableModel> urut;
     private final widget.TextBox TCari = new widget.TextBox();
+    private final widget.ComboBox CmbStatus = new widget.ComboBox();
     private final widget.Label LInfo = new widget.Label();
     private boolean memuat = false;
 
     public DlgAntreanDokterOnOff(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
-        setTitle("Antrean Dokter Hari Ini (On/Off)");
+        setTitle("Antrean Dokter Hari Ini (Akses Anjungan)");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        model = new DefaultTableModel(null, new String[]{"Antrean", "Poliklinik", "Dokter", "Jam Praktik", "Pasien", "Keterangan"}) {
+        model = new DefaultTableModel(null, new String[]{"Akses Anjungan", "Poliklinik", "Dokter", "Jam Praktik", "Pasien", "Keterangan", "Jadwal Buka"}) {
             @Override public Class<?> getColumnClass(int c) {
-                return c == KOL_BUKA ? Boolean.class : c == KOL_PASIEN ? Integer.class : String.class;
+                return c == KOL_PASIEN ? Integer.class : c == KOL_JADWAL ? Boolean.class : String.class;
             }
-            // tidak ada editor: kolom Antrean diubah lewat klik toggle (lihat klikToggle)
+            // tidak ada editor: pilihan diubah lewat klik tombol (lihat klikPilihan)
             @Override public boolean isCellEditable(int r, int c) { return false; }
         };
         tabel.setModel(model);
         urut = new TableRowSorter<>(model);
         tabel.setRowSorter(urut);
-        // form seukuran hp: hanya kolom Antrean, Dokter, Pasien yang tampil; Poliklinik, Jam Praktik, dan
-        // Keterangan tetap ada di model (dipakai pencarian) dan ditampilkan di bawah nama dokter (KartuDokter)
+        // yang tampil hanya Dokter, Pasien, Akses Anjungan; kolom lain tetap di model (pencarian & KartuDokter)
         TableColumnModel kolom = tabel.getColumnModel();
-        TableColumn kBuka = kolom.getColumn(KOL_BUKA), kDokter = kolom.getColumn(KOL_DOKTER), kPasien = kolom.getColumn(KOL_PASIEN);
+        TableColumn kAkses = kolom.getColumn(KOL_AKSES), kDokter = kolom.getColumn(KOL_DOKTER), kPasien = kolom.getColumn(KOL_PASIEN);
+        kolom.removeColumn(kolom.getColumn(KOL_JADWAL));
         kolom.removeColumn(kolom.getColumn(KOL_KET));
         kolom.removeColumn(kolom.getColumn(KOL_JAM));
         kolom.removeColumn(kolom.getColumn(KOL_POLI));
+        kolom.moveColumn(kolom.getColumnIndex("Akses Anjungan"), kolom.getColumnCount() - 1);
         tabel.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
-        tabel.setRowHeight(54);
-        kBuka.setMinWidth(75);
-        kBuka.setMaxWidth(75);
+        tabel.setRowHeight(58);
+        kAkses.setMinWidth(LEBAR_TOMBOL + 14);
+        kAkses.setMaxWidth(LEBAR_TOMBOL + 14);
         kPasien.setMinWidth(55);
         kPasien.setMaxWidth(55);
         kDokter.setHeaderValue("Dokter / Poliklinik");
         tabel.setDefaultRenderer(Object.class, new WarnaStatus());
         tabel.setDefaultRenderer(Integer.class, new WarnaStatus());
-        kBuka.setCellRenderer(new Toggle());
+        kAkses.setCellRenderer(new TombolPilihan());
         kDokter.setCellRenderer(new KartuDokter());
         tabel.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override public void mouseClicked(java.awt.event.MouseEvent e) {
-                klikToggle(e);
+                klikPilihan(e);
             }
         });
         tabel.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
             @Override public void mouseMoved(java.awt.event.MouseEvent e) {
-                boolean diToggle = tabel.columnAtPoint(e.getPoint()) == tabel.convertColumnIndexToView(KOL_BUKA)
-                    && tabel.rowAtPoint(e.getPoint()) >= 0;
-                tabel.setCursor(Cursor.getPredefinedCursor(diToggle ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+                tabel.setCursor(Cursor.getPredefinedCursor(pilihanDiTitik(e.getPoint()) != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
             }
         });
         tabel.addKeyListener(new java.awt.event.KeyAdapter() {
             @Override public void keyPressed(java.awt.event.KeyEvent e) {
-                // spasi pada baris terpilih = klik toggle
-                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_SPACE && tabel.getSelectedRow() >= 0 && !memuat) {
-                    int baris = tabel.convertRowIndexToModel(tabel.getSelectedRow());
-                    ubahStatus(baris, !Boolean.TRUE.equals(model.getValueAt(baris, KOL_BUKA)));
+                // B / D / T pada baris terpilih = klik Buka / Default / Tutup
+                String mode = e.getKeyCode() == java.awt.event.KeyEvent.VK_B ? BUKA
+                    : e.getKeyCode() == java.awt.event.KeyEvent.VK_D ? DEFAULT
+                    : e.getKeyCode() == java.awt.event.KeyEvent.VK_T ? TUTUP : null;
+                if (mode != null && tabel.getSelectedRow() >= 0 && !memuat) {
+                    ubahAkses(tabel.convertRowIndexToModel(tabel.getSelectedRow()), mode);
                     e.consume();
                 }
             }
@@ -109,15 +120,16 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
 
         widget.InternalFrame bingkai = new widget.InternalFrame();
         bingkai.setBorder(BorderFactory.createTitledBorder(BorderFactory.createLineBorder(new Color(240, 245, 235)),
-            "::[ Antrean Dokter Hari Ini (On/Off) ]::", TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION,
+            "::[ Antrean Dokter Hari Ini (Akses Anjungan) ]::", TitledBorder.DEFAULT_JUSTIFICATION, TitledBorder.DEFAULT_POSITION,
             new Font("Tahoma", 0, 11), new Color(50, 50, 50)));
         bingkai.setLayout(new BorderLayout(1, 1));
 
         widget.Label petunjuk = new widget.Label();
-        // lebar teks dibatasi agar membungkus ke bawah di form yang sempit (px pada HTML Swing dibesarkan 4/3, jadi dikali 3/4)
-        petunjuk.setText("<html><body style='width:" + ((LEBAR - 50) * 3 / 4) + "px'>Klik toggle <b>Antrean</b>: <b>ON</b> = antrean dokter buka, "
-            + "<b>OFF</b> = antrean <b>DITUTUP</b> hari ini (kartu dokter hilang dari layar display FO dan dokter tidak bisa "
-            + "dipilih di menu Daftar Onsite anjungan).</body></html>");
+        // lebar teks dibatasi agar membungkus ke bawah (px pada HTML Swing dibesarkan 4/3, jadi dikali 3/4)
+        petunjuk.setText("<html><body style='width:" + ((LEBAR - 50) * 3 / 4) + "px'>Pilih akses anjungan tiap dokter hari ini: "
+            + "<b>Buka</b> = dibuka manual (tetap buka walau jam praktik lewat), <b>Default</b> = mengikuti jadwal, "
+            + "<b>Tutup</b> = antrean <b>DITUTUP</b> (kartu dokter hilang dari display FO dan tidak bisa dipilih di Daftar Onsite). "
+            + "Bisa juga tekan <b>B</b> / <b>D</b> / <b>T</b> pada baris terpilih.</body></html>");
         petunjuk.setBorder(BorderFactory.createEmptyBorder(6, 8, 2, 8));
 
         widget.panelisi atas = new widget.panelisi();
@@ -129,13 +141,17 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         lCari.setText("Cari :");
         lCari.setPreferredSize(new Dimension(40, 23));
         barisCari.add(lCari);
-        TCari.setPreferredSize(new Dimension(LEBAR - 85, 23));
+        TCari.setPreferredSize(new Dimension(LEBAR - 245, 23));
         TCari.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { saring(); }
             @Override public void removeUpdate(DocumentEvent e) { saring(); }
             @Override public void changedUpdate(DocumentEvent e) { saring(); }
         });
         barisCari.add(TCari);
+        CmbStatus.setModel(new javax.swing.DefaultComboBoxModel<>(new String[]{"Semua Status", "Buka", "Tutup", "Override Manual"}));
+        CmbStatus.setPreferredSize(new Dimension(140, 23));
+        CmbStatus.addActionListener(e -> saring());
+        barisCari.add(CmbStatus);
         atas.add(barisCari, BorderLayout.SOUTH);
         bingkai.add(atas, BorderLayout.NORTH);
 
@@ -150,6 +166,14 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         javax.swing.JPanel barisTombol = new javax.swing.JPanel(new FlowLayout(FlowLayout.RIGHT, 5, 6));
         barisTombol.setOpaque(false);
         bawah.add(barisTombol, BorderLayout.CENTER);
+
+        widget.Button BtnReset = new widget.Button();
+        BtnReset.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/Cancel-2-16x16.png")));
+        BtnReset.setMnemonic('R');
+        BtnReset.setText("Reset Semua ke Default");
+        BtnReset.setPreferredSize(new Dimension(180, 30));
+        BtnReset.addActionListener(e -> resetSemua());
+        barisTombol.add(BtnReset);
 
         widget.Button BtnMuat = new widget.Button();
         BtnMuat.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/refresh.png")));
@@ -169,10 +193,10 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         bingkai.add(bawah, BorderLayout.SOUTH);
 
         getContentPane().add(bingkai, BorderLayout.CENTER);
-        // seukuran hp (potret); tinggi menyesuaikan layar bila monitor pendek (misal 1366x768)
+        // tinggi menyesuaikan layar bila monitor pendek (misal 1366x768)
         int tinggiLayar = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds().height;
         setSize(LEBAR, Math.min(TINGGI, tinggiLayar - 20));
-        setMinimumSize(new Dimension(360, 400));
+        setMinimumSize(new Dimension(460, 400));
     }
 
     /** muat: ambil daftar dokter + poli hari ini dari anjungan (di belakang layar agar form tidak macet). */
@@ -180,20 +204,24 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         memuat = true;
         LInfo.setText("Memuat dari anjungan...");
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        new SwingWorker<JSONArray, Void>() {
-            @Override protected JSONArray doInBackground() throws Exception {
-                return antriPoli.daftarAntreanHariIni();
+        new SwingWorker<Object[], Void>() {
+            @Override protected Object[] doInBackground() throws Exception {
+                return new Object[]{antriPoli.daftarAntreanHariIni(), antriPoli.bukaManualHariIni()};
             }
+            @SuppressWarnings("unchecked")
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
                 try {
-                    isiTabel(get());
+                    Object[] hasil = get();
+                    isiTabel((JSONArray) hasil[0], (Map<String, String[]>) hasil[1]);
                 } catch (Exception e) {
                     Throwable sebab = e.getCause() != null ? e.getCause() : e;
                     LInfo.setText("Gagal memuat.");
                     JOptionPane.showMessageDialog(DlgAntreanDokterOnOff.this,
                         "Daftar antrean dokter tidak bisa diambil dari anjungan:\n" + sebab.getMessage()
-                        + "\n\nPastikan aplikasi anjungan berjalan dan URLAPIANTRIAN di setting/database.xml benar.",
+                        + "\n\nAlamat: " + SettingAnjungan.urlAntreanAnjungan() + "/tutup"
+                        + "\n(dari entry " + SettingAnjungan.sumberUrlAntrean("URLAPIANTRIANANJUNGAN", true) + " di setting/database.xml)"
+                        + "\n\nPastikan aplikasi anjungan berjalan dan alamat tersebut benar.",
                         "Antrean Dokter", JOptionPane.ERROR_MESSAGE);
                 } finally {
                     memuat = false;
@@ -202,51 +230,72 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         }.execute();
     }
 
-    private void isiTabel(JSONArray daftar) {
+    private void isiTabel(JSONArray daftar, Map<String, String[]> bukaManual) {
         model.setRowCount(0);
         kode.clear();
-        int ditutup = 0;
+        int buka = 0, tutup = 0, manual = 0;
         for (int i = 0; i < daftar.length(); i++) {
             JSONObject d = daftar.optJSONObject(i);
             if (d == null) continue;
-            boolean tutup = d.optBoolean("ditutup");
-            String ket;
-            if (tutup) {
-                ditutup++;
+            String kdPoli = d.optString("kd_poli"), kdDokter = d.optString("kd_dokter");
+            boolean jadwalBuka = d.optBoolean("jadwal_buka");
+            String[] manualBuka = bukaManual.get(kdPoli + "|" + kdDokter);
+            String mode, ket;
+            if (d.optBoolean("ditutup")) {
+                mode = TUTUP;
                 String oleh = d.optString("ditutup_oleh");
-                ket = "DITUTUP pukul " + d.optString("jam_tutup") + (oleh.isEmpty() ? "" : " oleh " + oleh);
-            } else if (!d.optBoolean("jadwal_buka")) {
-                ket = "Buka (jam praktik sudah lewat)";
+                ket = "Ditutup manual • " + d.optString("jam_tutup") + (oleh.isEmpty() ? "" : " oleh " + oleh);
+                tutup++;
+                manual++;
+            } else if (manualBuka != null) {
+                mode = BUKA;
+                ket = "Dibuka manual • " + manualBuka[0] + (manualBuka[1] == null || manualBuka[1].isEmpty() ? "" : " oleh " + manualBuka[1]);
+                buka++;
+                manual++;
             } else {
-                ket = "Buka";
+                mode = DEFAULT;
+                ket = jadwalBuka ? "Anjungan buka (sesuai jadwal)" : "Jam praktik sudah lewat (sesuai jadwal)";
+                buka++;
             }
-            model.addRow(new Object[]{!tutup, d.optString("nm_poli"), d.optString("nm_dokter"),
-                d.optString("jam_mulai") + " - " + d.optString("jam_selesai"), d.optInt("pasien"), ket});
-            kode.add(new String[]{d.optString("kd_poli"), d.optString("kd_dokter")});
+            model.addRow(new Object[]{mode, d.optString("nm_poli"), d.optString("nm_dokter"),
+                d.optString("jam_mulai") + " - " + d.optString("jam_selesai"), d.optInt("pasien"), ket, jadwalBuka});
+            kode.add(new String[]{kdPoli, kdDokter});
         }
-        LInfo.setText(daftar.length() + " dokter praktik hari ini, " + ditutup + " antrean ditutup.");
+        LInfo.setText("<html>Total: <b>" + daftar.length() + "</b> dokter &nbsp;&bull;&nbsp; Buka: <b>" + buka
+            + "</b> &nbsp;&bull;&nbsp; Tutup: <b>" + tutup + "</b> &nbsp;&bull;&nbsp; Override manual: <b>" + manual + "</b></html>");
         saring();
     }
 
-    /** Klik pada kolom Antrean membalik status toggle baris tersebut. */
-    private void klikToggle(java.awt.event.MouseEvent e) {
+    /** Pilihan (BUKA/DEFAULT/TUTUP) di bawah titik mouse, null bila bukan di tombol pilihan. */
+    private String pilihanDiTitik(java.awt.Point p) {
+        int baris = tabel.rowAtPoint(p), kolom = tabel.columnAtPoint(p);
+        if (baris < 0 || kolom != tabel.convertColumnIndexToView(KOL_AKSES)) {
+            return null;
+        }
+        Rectangle sel = tabel.getCellRect(baris, kolom, false);
+        int x0 = sel.x + (sel.width - LEBAR_TOMBOL) / 2;
+        int i = (p.x - x0) * PILIHAN.length / LEBAR_TOMBOL;
+        return p.x < x0 || i >= PILIHAN.length ? null : PILIHAN[i];
+    }
+
+    private void klikPilihan(java.awt.event.MouseEvent e) {
         if (memuat || !SwingUtilities.isLeftMouseButton(e)) {
             return;
         }
-        int kolom = tabel.columnAtPoint(e.getPoint());
-        int baris = tabel.rowAtPoint(e.getPoint());
-        if (baris < 0 || kolom != tabel.convertColumnIndexToView(KOL_BUKA)) {
-            return;
+        String mode = pilihanDiTitik(e.getPoint());
+        if (mode != null) {
+            ubahAkses(tabel.convertRowIndexToModel(tabel.rowAtPoint(e.getPoint())), mode);
         }
-        int b = tabel.convertRowIndexToModel(baris);
-        ubahStatus(b, !Boolean.TRUE.equals(model.getValueAt(b, KOL_BUKA)));
     }
 
-    private void ubahStatus(int baris, boolean buka) {
+    private void ubahAkses(int baris, String mode) {
+        if (mode.equals(model.getValueAt(baris, KOL_AKSES))) {
+            return;
+        }
         String[] k = kode.get(baris);
         String siapa = model.getValueAt(baris, KOL_DOKTER) + " (" + model.getValueAt(baris, KOL_POLI) + ")";
-        if (!buka) {
-            // menutup antrean berdampak ke anjungan, tetap dikonfirmasi; membuka kembali langsung
+        if (TUTUP.equals(mode)) {
+            // menutup antrean berdampak ke anjungan, tetap dikonfirmasi; pilihan lain langsung
             int jawab = JOptionPane.showConfirmDialog(this,
                 "Tutup antrean " + siapa + " hari ini?\n\n"
                 + "- Kartu dokter ini hilang dari layar display FO.\n"
@@ -256,33 +305,90 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                 return;
             }
         }
-        model.setValueAt(buka, baris, KOL_BUKA); // toggle langsung berpindah, status pasti dari anjungan saat muat ulang
+        model.setValueAt(mode, baris, KOL_AKSES); // pilihan langsung berpindah, status pasti dari anjungan saat muat ulang
         tabel.repaint();
         try {
-            antriPoli.setAntreanTutup(k[0], k[1], !buka);
+            antriPoli.setAksesAntrean(k[0], k[1], mode);
         } catch (Exception e) {
             e.printStackTrace();
-            JOptionPane.showMessageDialog(this, "Gagal mengubah status antrean " + siapa + ":\n" + e.getMessage());
+            JOptionPane.showMessageDialog(this, "Gagal mengubah akses antrean " + siapa + ":\n" + e.getMessage());
         }
         SwingUtilities.invokeLater(this::muat);
     }
 
-    private void saring() {
-        String t = TCari.getText().trim();
-        urut.setRowFilter(t.isEmpty() ? null : RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(t), KOL_POLI, KOL_DOKTER));
+    /** Kembalikan semua dokter yang di-override (Buka/Tutup manual) ke Default. */
+    private void resetSemua() {
+        if (memuat) {
+            return;
+        }
+        List<Integer> override = new ArrayList<>();
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (!DEFAULT.equals(model.getValueAt(i, KOL_AKSES))) {
+                override.add(i);
+            }
+        }
+        if (override.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Semua dokter sudah Default (mengikuti jadwal).");
+            return;
+        }
+        int jawab = JOptionPane.showConfirmDialog(this,
+            "Kembalikan " + override.size() + " dokter yang dibuka/ditutup manual ke Default (mengikuti jadwal)?",
+            "Reset Semua ke Default", JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        if (jawab != JOptionPane.YES_OPTION) {
+            return;
+        }
+        StringBuilder gagal = new StringBuilder();
+        for (int i : override) {
+            String[] k = kode.get(i);
+            try {
+                antriPoli.setAksesAntrean(k[0], k[1], DEFAULT);
+            } catch (Exception e) {
+                e.printStackTrace();
+                gagal.append("\n- ").append(model.getValueAt(i, KOL_DOKTER)).append(": ").append(e.getMessage());
+            }
+        }
+        if (gagal.length() > 0) {
+            JOptionPane.showMessageDialog(this, "Sebagian gagal dikembalikan ke Default:" + gagal);
+        }
+        muat();
     }
 
-    /** Kolom Antrean digambar sebagai toggle switch: ON (hijau, tombol di kanan) / OFF (merah, tombol di kiri). */
-    private class Toggle extends javax.swing.JComponent implements javax.swing.table.TableCellRenderer {
-        private boolean on;
+    private void saring() {
+        List<RowFilter<DefaultTableModel, Integer>> syarat = new ArrayList<>();
+        String t = TCari.getText().trim();
+        if (!t.isEmpty()) {
+            syarat.add(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(t), KOL_POLI, KOL_DOKTER));
+        }
+        final int status = CmbStatus.getSelectedIndex();
+        if (status > 0) {
+            syarat.add(new RowFilter<DefaultTableModel, Integer>() {
+                @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> e) {
+                    String mode = String.valueOf(e.getValue(KOL_AKSES));
+                    return status == 1 ? !TUTUP.equals(mode) : status == 2 ? TUTUP.equals(mode) : !DEFAULT.equals(mode);
+                }
+            });
+        }
+        urut.setRowFilter(syarat.isEmpty() ? null : RowFilter.andFilter(syarat));
+    }
+
+    private Color latarBaris(int barisTampil, boolean pilih) {
+        if (pilih) {
+            return tabel.getSelectionBackground();
+        }
+        String mode = String.valueOf(model.getValueAt(tabel.convertRowIndexToModel(barisTampil), KOL_AKSES));
+        return TUTUP.equals(mode) ? new Color(255, 240, 240) : barisTampil % 2 == 0 ? Color.WHITE : new Color(247, 249, 251);
+    }
+
+    /** Kolom Akses Anjungan: tiga tombol bersambung Buka | Default | Tutup, yang aktif diberi warna. */
+    private class TombolPilihan extends javax.swing.JComponent implements javax.swing.table.TableCellRenderer {
+        private String mode = DEFAULT;
         private Color latar = Color.WHITE;
 
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean pilih, boolean fokus, int r, int c) {
-            on = Boolean.TRUE.equals(v);
-            latar = pilih ? t.getSelectionBackground()
-                : (!on ? new Color(255, 225, 225) : (r % 2 == 0 ? Color.WHITE : new Color(245, 250, 240)));
-            setToolTipText(on ? "Antrean buka, klik untuk menutup" : "Antrean ditutup, klik untuk membuka");
+            mode = String.valueOf(v);
+            latar = latarBaris(r, pilih);
+            setToolTipText("Klik Buka / Default / Tutup (atau tekan B / D / T)");
             return this;
         }
 
@@ -293,50 +399,69 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
             g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             g2.setColor(latar);
             g2.fillRect(0, 0, getWidth(), getHeight());
-            int w = 52, h = 20, x = (getWidth() - w) / 2, y = (getHeight() - h) / 2;
-            g2.setColor(on ? new Color(46, 160, 67) : new Color(205, 55, 55));
-            g2.fillRoundRect(x, y, w, h, h, h);
-            int d = h - 4;
+            int h = 26, x0 = (getWidth() - LEBAR_TOMBOL) / 2, y = (getHeight() - h) / 2, w = LEBAR_TOMBOL / PILIHAN.length;
+            java.awt.Shape bentuk = new java.awt.geom.RoundRectangle2D.Float(x0, y, w * PILIHAN.length, h, 8, 8);
             g2.setColor(Color.WHITE);
-            g2.fillOval(on ? x + w - d - 2 : x + 2, y + 2, d, d);
-            g2.setFont(new Font("Tahoma", Font.BOLD, 10));
+            g2.fill(bentuk);
+            g2.setFont(new Font("Tahoma", Font.PLAIN, 11));
             java.awt.FontMetrics fm = g2.getFontMetrics();
-            String teks = on ? "ON" : "OFF";
-            int tx = on ? x + 7 : x + w - 7 - fm.stringWidth(teks);
-            g2.drawString(teks, tx, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            java.awt.Shape klipAwal = g2.getClip();
+            g2.clip(bentuk);
+            for (int i = 0; i < PILIHAN.length; i++) {
+                boolean aktif = PILIHAN[i].equals(mode);
+                Color isi = !aktif ? null : BUKA.equals(mode) ? HIJAU : TUTUP.equals(mode) ? MERAH : BIRU_MUDA;
+                if (isi != null) {
+                    g2.setColor(isi);
+                    g2.fillRect(x0 + i * w, y, w, h);
+                }
+                g2.setColor(aktif && !DEFAULT.equals(mode) ? Color.WHITE : new Color(40, 40, 40));
+                g2.setFont(g2.getFont().deriveFont(aktif ? Font.BOLD : Font.PLAIN));
+                fm = g2.getFontMetrics();
+                g2.drawString(LABEL_PILIHAN[i], x0 + i * w + (w - fm.stringWidth(LABEL_PILIHAN[i])) / 2, y + (h - fm.getHeight()) / 2 + fm.getAscent());
+            }
+            g2.setClip(klipAwal);
+            g2.setColor(GARIS);
+            for (int i = 1; i < PILIHAN.length; i++) {
+                g2.drawLine(x0 + i * w, y, x0 + i * w, y + h);
+            }
+            g2.draw(new java.awt.geom.RoundRectangle2D.Float(x0, y, w * PILIHAN.length, h, 8, 8));
             g2.dispose();
         }
     }
 
-    /** Baris antrean yang ditutup diberi warna merah muda. */
+    /** Warna latar baris: antrean ditutup merah muda, lainnya selang-seling. */
     private class WarnaStatus extends DefaultTableCellRenderer {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean pilih, boolean fokus, int r, int c) {
             Component k = super.getTableCellRendererComponent(t, v, pilih, fokus, r, c);
-            // sebagian kolom disembunyikan, jadi indeks baris/kolom tampilan dikonversi ke model
-            boolean tutup = Boolean.FALSE.equals(model.getValueAt(t.convertRowIndexToModel(r), KOL_BUKA));
+            k.setBackground(latarBaris(r, pilih));
             if (!pilih) {
-                k.setBackground(tutup ? new Color(255, 225, 225) : (r % 2 == 0 ? Color.WHITE : new Color(245, 250, 240)));
-                k.setForeground(tutup ? new Color(160, 20, 20) : new Color(50, 50, 50));
+                k.setForeground(new Color(50, 50, 50));
             }
-            if (t.convertColumnIndexToModel(c) == KOL_PASIEN) {
-                setHorizontalAlignment(CENTER);
-            } else {
-                setHorizontalAlignment(LEFT);
-            }
+            setHorizontalAlignment(t.convertColumnIndexToModel(c) == KOL_PASIEN ? CENTER : LEFT);
             return k;
         }
     }
 
-    /** Kolom Dokter: nama dokter tebal, di bawahnya poliklinik + jam praktik, lalu keterangan status. */
+    /**
+     * Kolom Dokter: nama dokter tebal, poliklinik + jam praktik, lalu keterangan status berwarna.
+     * Baris yang di-override diberi garis kiri: merah (Tutup) / hijau (Buka manual).
+     */
     private class KartuDokter extends WarnaStatus {
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean pilih, boolean fokus, int r, int c) {
             int b = t.convertRowIndexToModel(r);
+            String mode = String.valueOf(model.getValueAt(b, KOL_AKSES));
             String dokter = String.valueOf(model.getValueAt(b, KOL_DOKTER)), poli = String.valueOf(model.getValueAt(b, KOL_POLI)),
                 jam = String.valueOf(model.getValueAt(b, KOL_JAM)), ket = String.valueOf(model.getValueAt(b, KOL_KET));
-            String teks = "<html><b>" + html(dokter) + "</b><br>" + html(poli) + " &middot; " + html(jam) + "<br><i>" + html(ket) + "</i></html>";
+            boolean jadwalBuka = Boolean.TRUE.equals(model.getValueAt(b, KOL_JADWAL));
+            String warna = TUTUP.equals(mode) ? "#c62828" : BUKA.equals(mode) ? "#16805a" : jadwalBuka ? "#16805a" : "#6e6e6e";
+            String teks = "<html><b>" + html(dokter) + "</b><br>" + html(poli) + " &middot; " + html(jam)
+                + "<br><font color='" + warna + "'>&#9679; " + html(ket) + "</font></html>";
             Component k = super.getTableCellRendererComponent(t, teks, pilih, fokus, r, c);
+            Color garis = TUTUP.equals(mode) ? MERAH : BUKA.equals(mode) ? HIJAU : null;
+            setBorder(garis == null ? BorderFactory.createEmptyBorder(0, 8, 0, 4)
+                : BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 4, 0, 0, garis), BorderFactory.createEmptyBorder(0, 4, 0, 4)));
             setToolTipText(dokter + " | " + poli + " | " + jam + " | " + ket);
             return k;
         }

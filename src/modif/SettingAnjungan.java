@@ -9,7 +9,8 @@ import java.util.Properties;
 
 /**
  * Setting antrean anjungan dari setting/database.xml, dipisah dari fungsi.koneksiDB supaya file asli Khanza tidak berubah.
- * AKTIFKANANJUNGAN (yes/no, teks biasa), SECRETKODEBOOKING (terenkripsi EnkripsiAES).
+ * AKTIFKANANJUNGAN (yes/no, teks biasa), SECRETKODEBOOKING (terenkripsi EnkripsiAES),
+ * alamat server antrean per tujuan (lihat urlAntreanPoli / urlAntreanAnjungan / urlAntreanIGD).
  */
 public class SettingAnjungan {
     private static final String BERKAS="setting/database.xml";
@@ -38,6 +39,75 @@ public class SettingAnjungan {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /*
+     * Alamat server antrean (teks biasa, tanpa "/" di akhir), dipisah per tujuan agar bisa dimigrasi bertahap:
+     * - URLAPIANTRIANPOLI      : display poli (POST /poli/{ruang}).                       Bila kosong: URLAPIANTRIAN.
+     * - URLAPIANTRIANANJUNGAN  : display FO + anjungan (GET/POST /tutup, antrean dokter). Bila kosong: URLAPIANJUNGAN + "/callQueue",
+     *                            bila itu juga kosong: URLAPIANTRIAN.
+     * - URLAPIANTRIANIGD       : display IGD (POST /igd).                                 Bila kosong: URLAPIANTRIAN.
+     * Contoh: URLAPIANTRIANPOLI = http://192.168.106.245:3000/callQueue (server lama),
+     *         URLAPIANTRIANANJUNGAN = http://192.168.106.3:8012/callQueue (aplikasi anjungan).
+     */
+
+    /** Alamat server antrean untuk display poli. */
+    public static String urlAntreanPoli(){
+        return urlAntrean("URLAPIANTRIANPOLI",false);
+    }
+
+    /** Alamat server antrean untuk display FO + anjungan (buka/tutup antrean dokter). */
+    public static String urlAntreanAnjungan(){
+        return urlAntrean("URLAPIANTRIANANJUNGAN",true);
+    }
+
+    /** Alamat server antrean untuk display IGD. */
+    public static String urlAntreanIGD(){
+        return urlAntrean("URLAPIANTRIANIGD",false);
+    }
+
+    /** Nama entry database.xml yang benar-benar dipakai untuk alamat di atas, untuk pesan ke petugas. */
+    public static String sumberUrlAntrean(String kunci,boolean dariAnjungan){
+        try {
+            Properties prop=baca();
+            if(!rapikan(prop.getProperty(kunci)).isEmpty()){
+                return kunci;
+            }
+            if(dariAnjungan&&!rapikan(prop.getProperty("URLAPIANJUNGAN")).isEmpty()){
+                return "URLAPIANJUNGAN (+ /callQueue)";
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+        }
+        return "URLAPIANTRIAN";
+    }
+
+    private static String urlAntrean(String kunci,boolean dariAnjungan){
+        try {
+            Properties prop=baca();
+            String url=rapikan(prop.getProperty(kunci));
+            if(url.isEmpty()&&dariAnjungan){
+                String anjungan=rapikan(prop.getProperty("URLAPIANJUNGAN"));
+                if(!anjungan.isEmpty()){
+                    url=anjungan+"/callQueue";
+                }
+            }
+            if(url.isEmpty()){
+                url=rapikan(prop.getProperty("URLAPIANTRIAN"));
+            }
+            return url;
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+            return "";
+        }
+    }
+
+    private static String rapikan(String url){
+        url=url==null?"":url.trim();
+        while(url.endsWith("/")){
+            url=url.substring(0,url.length()-1);
+        }
+        return url;
     }
 
     /**

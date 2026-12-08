@@ -27,6 +27,8 @@ import org.json.JSONObject;
  */
 public class AntrianPoli {
     public String link="";
+    // alamat server antrean per tujuan, lihat modif.SettingAnjungan (bila entry khusus kosong, kembali ke URLAPIANTRIAN)
+    private String linkPoli="",linkAnjungan="",linkIGD="";
     private static String var="";
     private sekuel Sequel=new sekuel();
     private Connection koneksi=koneksiDB.condb();
@@ -37,6 +39,9 @@ public class AntrianPoli {
     public AntrianPoli(){
         try {
             link = URLAPIANTRIAN();
+            linkPoli = modif.SettingAnjungan.urlAntreanPoli();
+            linkAnjungan = modif.SettingAnjungan.urlAntreanAnjungan();
+            linkIGD = modif.SettingAnjungan.urlAntreanIGD();
         } catch (Exception e) {
             System.out.println("E : " + e);
         }
@@ -133,10 +138,10 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
         jsonBody.put("waitingList", waitingList);
 
         String getIP = Sequel.cariIsi("select ruang_poli from side_db.set_ip_antrean where ip_address = ?", akses.getalamatip());
-        if (getIP.equals("") || link.equals("")) {
-            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIAN kosong
+        if (getIP.equals("") || linkPoli.equals("")) {
+            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIANPOLI kosong
         }
-        URL url = new URL(link + "/poli/" + getIP);
+        URL url = new URL(linkPoli + "/poli/" + getIP);
         kirimPOST(url, jsonBody.toString());
     } catch (Exception e) {
         e.printStackTrace();
@@ -227,10 +232,10 @@ public void kirimAntrianAwal(String kd_poli, String kd_dokter) {
         jsonBody.put("waitingList", waitingList);
 
         String getIP = Sequel.cariIsi("select ruang_poli from side_db.set_ip_antrean where ip_address = ?", akses.getalamatip());
-        if (getIP.equals("") || link.equals("")) {
-            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIAN kosong
+        if (getIP.equals("") || linkPoli.equals("")) {
+            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIANPOLI kosong
         }
-        URL url = new URL(link + "/poli/" + getIP);
+        URL url = new URL(linkPoli + "/poli/" + getIP);
         kirimPOST(url, jsonBody.toString());
     } catch (Exception e) {
         e.printStackTrace();
@@ -312,7 +317,7 @@ public void kirimAntrianIGD(String kd_poli, String kd_dokter) {
             perawat.put(emptyPerawat);
         }
         jsonBody.put("perawat", perawat);
-        URL url = new URL(link + "/igd");
+        URL url = new URL(linkIGD + "/igd");
         kirimPOST(url, jsonBody.toString());
     } catch (Exception e) {
         e.printStackTrace();
@@ -327,7 +332,7 @@ public void kirimAntrianIGD(String kd_poli, String kd_dokter) {
 }
 
 /**
- * Kirim perawat jaga + jumlah pasien per zona ke display IGD (POST {URLAPIANTRIAN}/igd).
+ * Kirim perawat jaga + jumlah pasien per zona ke display IGD (POST {URLAPIANTRIANIGD}/igd).
  * nik[] dan nama[] berpasangan sesuai urutan kolom Petugas di Set Display IGD (saat ini 4 perawat);
  * kolom kosong dikirim dengan nik "placeholder" dan nama kosong.
  */
@@ -369,11 +374,11 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
         }
         jsonBody.put("perawat", perawat);
 
-        if (link.equals("")) {
-            javax.swing.JOptionPane.showMessageDialog(null, "URLAPIANTRIAN di setting/database.xml belum diisi.");
+        if (linkIGD.equals("")) {
+            javax.swing.JOptionPane.showMessageDialog(null, "URLAPIANTRIANIGD / URLAPIANTRIAN di setting/database.xml belum diisi.");
             return;
         }
-        URL url = new URL(link + "/igd");
+        URL url = new URL(linkIGD + "/igd");
         kirimPOST(url, jsonBody.toString(), "Perawat jaga terkirim ke display IGD.");
     } catch (Exception e) {
         e.printStackTrace();
@@ -474,23 +479,95 @@ public void kirimAntrianPerawatIGD(String[] nik, String[] nama) {
             if (tutup) p.setString(3, akses.getkode());
             p.executeUpdate();
         }
-        if (link != null && !link.trim().isEmpty()) {
+        if (!linkAnjungan.isEmpty()) {
             JSONObject body = new JSONObject();
             body.put("kd_poli", kd_poli.trim());
             body.put("kd_dokter", kd_dokter.trim());
             body.put("tutup", tutup);
-            kirimPOST(new URL(link + "/tutup"), body.toString());
+            kirimPOST(new URL(linkAnjungan + "/tutup"), body.toString());
         }
     }
 
+    // ---- Buka manual antrean dokter hari ini (override "Buka" di form Antrean Dokter) ----
+    // Satu baris = antrean dokter + poli dibuka paksa pada tanggal itu, walau jam praktik sudah lewat.
+    // Baris di tabel ini dan di anjungan_tutup_antrean tidak pernah ada bersamaan (lihat setAksesAntrean).
+    private static final String DDL_BUKA_ANTREAN =
+        "CREATE TABLE IF NOT EXISTS side_db.anjungan_buka_antrean (" +
+        " tanggal DATE NOT NULL," +
+        " kd_poli VARCHAR(5) NOT NULL," +
+        " kd_dokter VARCHAR(20) NOT NULL," +
+        " dibuka_oleh VARCHAR(30) NOT NULL DEFAULT ''," +
+        " jam_buka DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP," +
+        " PRIMARY KEY (tanggal, kd_poli, kd_dokter)" +
+        ") ENGINE=InnoDB";
+
+    public static final String AKSES_BUKA = "BUKA", AKSES_DEFAULT = "DEFAULT", AKSES_TUTUP = "TUTUP";
+
+    // setAksesAntrean: atur akses anjungan dokter + poli hari ini, tanpa dialog.
+    // BUKA = dibuka manual, DEFAULT = mengikuti jadwal (kedua tabel dikosongkan), TUTUP = ditutup manual.
+    public void setAksesAntrean(String kd_poli, String kd_dokter, String mode) throws Exception {
+        kd_poli = kd_poli.trim();
+        kd_dokter = kd_dokter.trim();
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.execute(DDL_TUTUP_ANTREAN);
+            st.execute(DDL_BUKA_ANTREAN);
+        }
+        for (String tabel : new String[]{"anjungan_tutup_antrean", "anjungan_buka_antrean"}) {
+            try (PreparedStatement p = koneksi.prepareStatement(
+                    "DELETE FROM side_db." + tabel + " WHERE kd_poli = ? AND kd_dokter = ? AND tanggal = CURDATE()")) {
+                p.setString(1, kd_poli);
+                p.setString(2, kd_dokter);
+                p.executeUpdate();
+            }
+        }
+        String sql = AKSES_TUTUP.equals(mode)
+            ? "INSERT IGNORE INTO side_db.anjungan_tutup_antrean (kd_poli, kd_dokter, ditutup_oleh, tanggal, jam_tutup) VALUES (?, ?, ?, CURDATE(), NOW())"
+            : AKSES_BUKA.equals(mode)
+            ? "INSERT IGNORE INTO side_db.anjungan_buka_antrean (kd_poli, kd_dokter, dibuka_oleh, tanggal, jam_buka) VALUES (?, ?, ?, CURDATE(), NOW())"
+            : null;
+        if (sql != null) {
+            try (PreparedStatement p = koneksi.prepareStatement(sql)) {
+                p.setString(1, kd_poli);
+                p.setString(2, kd_dokter);
+                p.setString(3, akses.getkode());
+                p.executeUpdate();
+            }
+        }
+        if (!linkAnjungan.isEmpty()) {
+            JSONObject body = new JSONObject();
+            body.put("kd_poli", kd_poli);
+            body.put("kd_dokter", kd_dokter);
+            body.put("tutup", AKSES_TUTUP.equals(mode));
+            body.put("buka", AKSES_BUKA.equals(mode));
+            body.put("akses", mode);
+            kirimPOST(new URL(linkAnjungan + "/tutup"), body.toString());
+        }
+    }
+
+    // bukaManualHariIni: antrean yang dibuka manual hari ini, kunci "kd_poli|kd_dokter" → {jam (HH:mm), oleh}.
+    public java.util.Map<String, String[]> bukaManualHariIni() throws Exception {
+        java.util.Map<String, String[]> hasil = new java.util.HashMap<>();
+        try (java.sql.Statement st = koneksi.createStatement()) {
+            st.execute(DDL_BUKA_ANTREAN);
+        }
+        try (PreparedStatement p = koneksi.prepareStatement(
+                "SELECT kd_poli, kd_dokter, TIME_FORMAT(jam_buka, '%H:%i'), dibuka_oleh FROM side_db.anjungan_buka_antrean WHERE tanggal = CURDATE()");
+             ResultSet r = p.executeQuery()) {
+            while (r.next()) {
+                hasil.put(r.getString(1) + "|" + r.getString(2), new String[]{r.getString(3), r.getString(4)});
+            }
+        }
+        return hasil;
+    }
+
     // daftarAntreanHariIni: dokter + poli yang praktik hari ini beserta status antreannya, diambil dari
-    // anjungan (GET {URLAPIANTRIAN}/tutup). Isi tiap elemen: kd_poli, nm_poli, kd_dokter, nm_dokter,
+    // anjungan (GET {URLAPIANTRIANANJUNGAN}/tutup). Isi tiap elemen: kd_poli, nm_poli, kd_dokter, nm_dokter,
     // jam_mulai, jam_selesai, pasien, jadwal_buka, ditutup, ditutup_oleh, jam_tutup.
     public JSONArray daftarAntreanHariIni() throws Exception {
-        if (link == null || link.trim().isEmpty()) {
-            throw new Exception("URLAPIANTRIAN di setting/database.xml belum diisi.");
+        if (linkAnjungan.isEmpty()) {
+            throw new Exception("URLAPIANTRIANANJUNGAN / URLAPIANJUNGAN / URLAPIANTRIAN di setting/database.xml belum diisi.");
         }
-        HttpURLConnection c = (HttpURLConnection) new URL(link + "/tutup").openConnection();
+        HttpURLConnection c = (HttpURLConnection) new URL(linkAnjungan + "/tutup").openConnection();
         try {
             c.setConnectTimeout(3000);
             c.setReadTimeout(5000);
