@@ -35,14 +35,15 @@ public class SettingXmlCache extends Properties {
         super.loadFromXML(in);
         boolean aktifbaru="yes".equalsIgnoreCase(getProperty(KEY,"no").trim());
         boolean cetak=!sudahdimuat||aktifbaru!=aktif;
-        // Status disimpan sebelum mencetak: System.out diarahkan ke RedirectSystemOutToDatabase yang memanggil
-        // koneksiDB.condb() untuk setiap baris, sehingga println di sini memanggil loadFromXML lagi (rekursi).
         aktif=aktifbaru;
         sudahdimuat=true;
         waktuubah=waktu;
         ukuran=besar;
         if(cetak){
-            System.out.println("Notifikasi : "+KEY+" = "+(aktifbaru?"yes":"no"));
+            // Dicetak ke System.err, bukan System.out: method ini dipanggil koneksiDB.condb() sebelum koneksi pertama
+            // terbentuk, dan System.out diarahkan ke RedirectSystemOutToDatabase yang memuat kelas akses
+            // (akses memanggil condb()), sehingga koneksi database bisa terbuka dua kali.
+            System.err.println("Notifikasi : "+KEY+" = "+(aktifbaru?"yes":"no"));
         }
     }
 }

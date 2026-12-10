@@ -94,7 +94,12 @@ public class RedirectSystemOutToDatabase {
             buffer.append((char) b);
             if ((char) b == '\n') {
                 final String pesan=buffer.toString().trim();
-                modif.LogSystemOutAsinkron.jalankan(() -> saveToDatabase(pesan)); // RSPW: tulis log di background
+                // RSPW: cek login di thread yang mencetak (seperti asli), sehingga kelas akses dan koneksi pertama
+                // (akses memanggil koneksiDB.condb()) tidak pernah dimuat dari thread log. Sebelum login log memang
+                // tidak ditulis (saveToDatabase hanya menulis bila akses.getkode() terisi). Penulisan file di background.
+                if (!akses.getkode().equals("")) {
+                    modif.LogSystemOutAsinkron.jalankan(() -> saveToDatabase(pesan));
+                }
                 buffer.setLength(0); // Kosongkan buffer
             }
         }
@@ -112,9 +117,8 @@ public class RedirectSystemOutToDatabase {
                 interval = 3;
             }
             
-            // RSPW: koneksiDB.condb() tidak dipanggil di sini (koneksinya tidak dipakai, insert trackersql dimatikan).
-            // Bila dipanggil, baris yang dicetak selama condb() membuka koneksi pertama membuat condb() berjalan dua kali
-            // dan membuka koneksi database kedua (pesan "Koneksi Berhasil" tampil dobel).
+            // RSPW: koneksiDB.condb() tidak dipanggil di sini (koneksinya tidak dipakai, insert trackersql dimatikan),
+            // karena method ini berjalan di thread log dan condb() tidak aman dipanggil bersamaan dari dua thread.
             PreparedStatement ps;
 
             if (!akses.getkode().equals("")) {
