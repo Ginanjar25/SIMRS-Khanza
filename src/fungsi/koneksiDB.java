@@ -18,7 +18,7 @@ import javax.swing.JOptionPane;
  */
 public class koneksiDB {
     private static Connection connection=null;
-    private static final Properties prop = new Properties();  
+    private static final Properties prop = modif.SettingXmlCache.buat(); // RSPW: tidak parse ulang database.xml bila CACHESETTINGXML=yes dan file tidak berubah
     private static final MysqlDataSource dataSource=new MysqlDataSource();
     private static String var="";
     

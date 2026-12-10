@@ -93,7 +93,8 @@ public class RedirectSystemOutToDatabase {
         public void write(int b) {
             buffer.append((char) b);
             if ((char) b == '\n') {
-                saveToDatabase(buffer.toString().trim());
+                final String pesan=buffer.toString().trim();
+                modif.LogSystemOutAsinkron.jalankan(() -> saveToDatabase(pesan)); // RSPW: tulis log di background
                 buffer.setLength(0); // Kosongkan buffer
             }
         }
@@ -111,7 +112,9 @@ public class RedirectSystemOutToDatabase {
                 interval = 3;
             }
             
-            final Connection connect = koneksiDB.condb();
+            // RSPW: koneksiDB.condb() tidak dipanggil di sini (koneksinya tidak dipakai, insert trackersql dimatikan).
+            // Bila dipanggil, baris yang dicetak selama condb() membuka koneksi pertama membuat condb() berjalan dua kali
+            // dan membuka koneksi database kedua (pesan "Koneksi Berhasil" tampil dobel).
             PreparedStatement ps;
 
             if (!akses.getkode().equals("")) {

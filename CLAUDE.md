@@ -30,6 +30,10 @@ Ikuti gaya project agar mudah dibaca tim:
 
 - **DlgReg.tampil()**: jangan menambah LEFT JOIN ke `referensi_mobilejkn_bpjs`, `side_db.reg_periksa_website`, atau `referensi_mobilejkn_bpjs_batal` di query utama (tanpa index `no_rawat`, pencarian jadi 10 detik - 1 menit). Kolom Asal & Status JKN diisi `modif.StatusJknRegistrasi.lengkapi(...)`; indeks kolom tabel ada di konstanta `KOLOM_NO_RAWAT`, `KOLOM_STTS`, `KOLOM_ASAL`, `KOLOM_STATUS_JKN` di `DlgReg`. Bila urutan kolom `tabMode` berubah, sesuaikan konstanta tersebut.
 
+## Uji kecepatan di aplikasi
+
+- Untuk mengukur waktu buka form/request saat user menguji di NetBeans, pasang sementara `modif.LogUjiCoba` sesuai `docs/dev/log-ujicoba.md` (kode lengkap ada di sana), baca hasilnya di `log-ujicoba/`, lalu lepas lagi sebelum commit. Selama terpasang, matikan dulu sebelum menjalankan program uji sendiri agar tidak mengotori log user.
+
 ## Kompilasi cepat (tanpa build NetBeans penuh)
 
 ```

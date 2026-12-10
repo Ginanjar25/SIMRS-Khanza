@@ -41,10 +41,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
 import javax.swing.JOptionPane;
@@ -7846,77 +7844,9 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
         return status;
     }
 
+    /** RSPW: riwayat SEP 3 periode 90 hari diambil paralel di background (modif.RiwayatSepParalel). */
     private void tampilkanRiwayatSep() {
-        final int JUMLAH_RENTANG = 3;
-        final int HARI_PER_RENTANG = 90; // endpoint HistoriPelayanan hanya menerima rentang maks 90 hari
-        final int MAKS_DATA_PER_REQUEST = 10; // endpoint hanya mengembalikan 10 SEP terbaru per request
-
-        Valid.tabelKosong(tabModeRiwayat);
-        int no = 1;
-        JsonNode sepTerbaru = null;
-        Set<String> noSepTampil = new HashSet<>();
-        LocalDate tglAkhir = LocalDate.now();
-        for (int n = 0; n < JUMLAH_RENTANG; n++) {
-            LocalDate tglMulai = tglAkhir.minusDays(HARI_PER_RENTANG - 1);
-            LocalDate batasAkhir = tglAkhir;
-            try {
-                // jika hasil penuh, ambil lanjutan mulai dari tglSep terlama yang sudah didapat
-                while (!batasAkhir.isBefore(tglMulai)) {
-                    JsonNode histori = ambilHistoriPelayanan(tglMulai, batasAkhir);
-                    System.out.println("Riwayat SEP " + tglMulai + " s/d " + batasAkhir + " : "
-                            + (histori == null ? "kode " + nameNode.path("code").asText() + " - " + nameNode.path("message").asText() : histori.size() + " data"));
-                    if (histori == null || !histori.isArray() || histori.size() == 0) {
-                        break;
-                    }
-                    LocalDate tglTerlama = batasAkhir;
-                    for (JsonNode sep : histori) {
-                        LocalDate tglSep = LocalDate.parse(sep.path("tglSep").asText());
-                        if (tglSep.isBefore(tglTerlama)) {
-                            tglTerlama = tglSep;
-                        }
-                        if (!noSepTampil.add(sep.path("noSep").asText())) {
-                            continue;
-                        }
-                        tambahBarisRiwayatSep(no++, sep);
-                        if (sepTerbaru == null || sep.path("tglSep").asText().compareTo(sepTerbaru.path("tglSep").asText()) > 0) {
-                            sepTerbaru = sep;
-                        }
-                    }
-                    if (histori.size() < MAKS_DATA_PER_REQUEST) {
-                        break;
-                    }
-                    // tglTerlama ikut diminta lagi karena bisa ada SEP lain di tanggal yang sama (duplikat disaring noSepTampil)
-                    batasAkhir = tglTerlama.equals(batasAkhir) ? batasAkhir.minusDays(1) : tglTerlama;
-                }
-            } catch (Exception ex) {
-                System.out.println("Notifikasi Peserta : " + ex);
-                if (ex.toString().contains("UnknownHostException")) {
-                    JOptionPane.showMessageDialog(rootPane, "Koneksi ke server BPJS terputus...!");
-                }
-            }
-            tglAkhir = tglMulai.minusDays(1);
-        }
-        if (sepTerbaru != null) {
-            cekSkdpBelumTerbitSep(sepTerbaru);
-        }
-    }
-
-    private JsonNode ambilHistoriPelayanan(LocalDate tglMulai, LocalDate tglAkhir) throws Exception {
-        headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.add("X-Cons-ID", koneksiDB.CONSIDAPIBPJS());
-        utc = String.valueOf(api.GetUTCdatetimeAsString());
-        headers.add("X-Timestamp", utc);
-        headers.add("X-Signature", api.getHmac(utc));
-        headers.add("user_key", koneksiDB.USERKEYAPIBPJS());
-        requestEntity = new HttpEntity(headers);
-        URL = link + "/monitoring/HistoriPelayanan/NoKartu/" + no_peserta + "/tglMulai/" + tglMulai + "/tglAkhir/" + tglAkhir;
-        root = mapper.readTree(api.getRest().exchange(URL, HttpMethod.GET, requestEntity, String.class).getBody());
-        nameNode = root.path("metaData");
-        if (!nameNode.path("code").asText().equals("200")) {
-            return null;
-        }
-        return mapper.readTree(api.Decrypt(root.path("response").asText(), utc)).path("histori");
+        modif.RiwayatSepParalel.tampilkan(link,no_peserta,tabModeRiwayat,rootPane,this::tambahBarisRiwayatSep,this::cekSkdpBelumTerbitSep);
     }
 
     private void tambahBarisRiwayatSep(int no, JsonNode sep) {
