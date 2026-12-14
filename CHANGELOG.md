@@ -27,6 +27,7 @@ PANDUAN MENGISI
 
 ### Diubah
 
+- **Apotek Online BPJS**: Saat Simpan di form Obat 23 Hari BPJS, status kepesertaan pasien kini diperiksa dulu ke BPJS. Bila peserta tidak aktif (misalnya "NON AKTIF KARNA PREMI"), resep tidak dikirim dan muncul pesan berisi no. kartu, nama, dan statusnya. Bila status tidak bisa diperiksa (koneksi putus), petugas ditanya apakah resep tetap dikirim. (Farmasi)
 - **Apotek Online BPJS**: Form Obat 23 Hari BPJS kini punya isian Tgl.SJP sendiri (baris baru di bawah Tgl.Pel.Rsp), masing-masing dengan kotak jam berjalan yang bisa dimatikan untuk diisi manual. Sebelum Simpan diperiksa Tgl.Resep tidak boleh lebih akhir dari Tgl.SJP maupun Tgl.Pel.Rsp. (Farmasi)
 - **Apotek Online BPJS**: Jendela baru "Log Request / Response Apotek Online BPJS", dibuka dengan Ctrl+Shift+L dari jendela SIMRS mana pun (setelah salah satu form Apotek BPJS pernah dibuka). Menampilkan request dan response (sudah didekripsi) setiap pemanggilan Apotek BPJS, termasuk yang ditolak, untuk screenshot UAT dan penelusuran masalah. (IT, Farmasi)
 - **Apotek Online BPJS**: Resep iterasi kini bisa sampai 3x. Dokter memilih "Tiga Kali" di Input Resep, form Obat 23 Hari BPJS punya pilihan "3. Iterasi 3x", dan permintaan iterasi dibuat berurutan Iterasi Ke 1, Ke 2, Ke 3 (selang 30 hari). Iterasi Ke 3 baru bisa diambil setelah Iterasi Ke 2 divalidasi. (Dokter, Farmasi)
@@ -35,6 +36,7 @@ PANDUAN MENGISI
 
 ### Catatan Teknis
 
+- Apotek Online BPJS: `ApotekBPJSInputResepObat` memanggil `modif.CekPesertaApotekBPJS.bolehKirim()` setelah `signaSesuai()` dan sebelum `/sjpresep/v3/insert`: GET VClaim `/Peserta/nokartu/{no}/tglSEP/{tgl pelayanan}`, lanjut hanya bila `statusPeserta.kode` = `0`. Tercatat di Log Apotek BPJS. `modif.ApotekBPJSResepFKTL` belum memakai pengecekan ini.
 - Apotek Online BPJS: `IDUSERSJP` pada `/sjpresep/v3/insert` kini diformat `modif.IdUserApotekBPJS.format()` menjadi `"RSPW"+kode user` (mis. `487` → `RSPW487`), sama dengan penanda user di `trackerjson`. Dipakai di `ApotekBPJSInputResepObat` dan `modif.ApotekBPJSResepFKTL`.
 - Apotek Online BPJS: `ApotekBPJSInputResepObat.signaSesuai()` memakai `modif.SignaApotekBPJS.cek()` (JMLOBT = SIGNA1OBT x SIGNA2OBT x JHO, obat non racikan) sebelum `/sjpresep/v3/insert`. Obat racikan tidak dicek.
 - Apotek Online BPJS: `TGLSJP`, `TGLRSP`, `TGLPELRSP` dibentuk `modif.TglResepApotekBPJS.format()`. Untuk KDJNSOBAT 3 (Kemoterapi) jamnya dikirim `00:00:00`, karena BPJS membandingkan TGLRSP dengan `tglplgsep` dan TGLPELRSP dengan tanggal hari ini yang hanya berisi tanggal. Jenis obat lain tidak berubah; `tgl_resep` lokal tetap jam asli.

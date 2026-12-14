@@ -1045,6 +1045,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
         DTPTglSJP.requestFocus();
     }else if(!signaSesuai()){
         tbObat.requestFocus();
+    }else if(!modif.CekPesertaApotekBPJS.bolehKirim(rootPane,NoKartu.getText(),Valid.SetTgl(DTPTgl.getSelectedItem()+""))){
+        NoKartu.requestFocus();
     }else{
         sukses=true;
         if(JADIKANPIUTANGAPOTEKBPJS.equals("yes")){
