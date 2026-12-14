@@ -104,7 +104,7 @@ from temporary_lab order by no ASC]]>
 	<group name="ttd">
 		<groupExpression><![CDATA["ttd"]]></groupExpression>
 		<groupFooter>
-			<band height="115" splitType="Prevent">
+			<band height="147" splitType="Prevent">
 				<printWhenExpression><![CDATA[Boolean.valueOf($P{REPORT_PARAMETERS_MAP}.put("ttdMulai",Boolean.TRUE)!=null||true)]]></printWhenExpression>
 				<line>
 					<reportElement x="-18" y="0" width="528" height="1" uuid="5d1c2b7a-0e4f-4a3b-8c6d-2f9e1a7b3c40">
@@ -114,8 +114,28 @@ from temporary_lab order by no ASC]]>
 						<pen lineWidth="0.5"/>
 					</graphicElement>
 				</line>
+					<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+						<reportElement positionType="Float" x="-15" y="1" width="522" height="16" isRemoveLineWhenBlank="true" uuid="cdc2bb6a-f821-425f-b4eb-808e62dae14d">
+							<printWhenExpression><![CDATA[$F{kesan}!=null && !$F{kesan}.trim().isEmpty() && !$F{kesan}.trim().equals("-")]]></printWhenExpression>
+						</reportElement>
+						<textElement verticalAlignment="Middle">
+							<font fontName="Tahoma" size="10"/>
+							<paragraph lineSpacing="Single"/>
+						</textElement>
+						<textFieldExpression><![CDATA["Kesan : " + $F{kesan}.trim()]]></textFieldExpression>
+					</textField>
+					<textField isStretchWithOverflow="true" isBlankWhenNull="true">
+						<reportElement positionType="Float" x="-15" y="17" width="522" height="16" isRemoveLineWhenBlank="true" uuid="6e995ba8-f65a-494d-8aef-62ce860c7b8d">
+							<printWhenExpression><![CDATA[$F{saran}!=null && !$F{saran}.trim().isEmpty() && !$F{saran}.trim().equals("-")]]></printWhenExpression>
+						</reportElement>
+						<textElement verticalAlignment="Middle">
+							<font fontName="Tahoma" size="10"/>
+							<paragraph lineSpacing="Single"/>
+						</textElement>
+						<textFieldExpression><![CDATA["Saran : " + $F{saran}.trim()]]></textFieldExpression>
+					</textField>
 					<staticText>
-						<reportElement positionType="Float" mode="Transparent" x="344" y="22" width="134" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="13ac8e73-a383-4add-bbad-3c54053957d3"/>
+						<reportElement positionType="Float" mode="Transparent" x="344" y="54" width="134" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="13ac8e73-a383-4add-bbad-3c54053957d3"/>
 						<textElement textAlignment="Center" verticalAlignment="Middle">
 							<font fontName="Tahoma" size="10" isBold="false"/>
 							<paragraph lineSpacing="Single"/>
@@ -123,7 +143,7 @@ from temporary_lab order by no ASC]]>
 						<text><![CDATA[Petugas Laboratorium]]></text>
 					</staticText>
 					<textField isStretchWithOverflow="true" isBlankWhenNull="true">
-						<reportElement positionType="Float" x="290" y="96" width="240" height="15" uuid="053b4dce-8605-4d6e-9bfc-c4f064d3f2d3"/>
+						<reportElement positionType="Float" x="290" y="128" width="240" height="15" uuid="053b4dce-8605-4d6e-9bfc-c4f064d3f2d3"/>
 						<textElement textAlignment="Center" verticalAlignment="Middle">
 							<font fontName="Tahoma" size="10"/>
 							<paragraph lineSpacing="Single"/>
@@ -131,7 +151,7 @@ from temporary_lab order by no ASC]]>
 						<textFieldExpression><![CDATA[$P{petugas}]]></textFieldExpression>
 					</textField>
 					<textField pattern="dd/MM/yyyy HH.mm.ss" isBlankWhenNull="false">
-						<reportElement key="textField" positionType="Float" x="395" y="7" width="109" height="15" forecolor="#000000" backcolor="#FFFFFF" uuid="d12f25f1-f128-47f8-9a7c-ca25625660ce"/>
+						<reportElement key="textField" positionType="Float" x="395" y="39" width="109" height="15" forecolor="#000000" backcolor="#FFFFFF" uuid="d12f25f1-f128-47f8-9a7c-ca25625660ce"/>
 						<box>
 							<topPen lineWidth="0.0" lineStyle="Solid" lineColor="#000000"/>
 							<leftPen lineWidth="0.0" lineStyle="Solid" lineColor="#000000"/>
@@ -145,7 +165,7 @@ from temporary_lab order by no ASC]]>
 						<textFieldExpression><![CDATA[new Date()]]></textFieldExpression>
 					</textField>
 					<staticText>
-						<reportElement positionType="Float" mode="Transparent" x="344" y="7" width="51" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="26da3a45-5041-4759-b047-4c6bc708cee4"/>
+						<reportElement positionType="Float" mode="Transparent" x="344" y="39" width="51" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="26da3a45-5041-4759-b047-4c6bc708cee4"/>
 						<textElement verticalAlignment="Middle">
 							<font fontName="Tahoma" size="10" isBold="false"/>
 							<paragraph lineSpacing="Single"/>
@@ -153,7 +173,7 @@ from temporary_lab order by no ASC]]>
 						<text><![CDATA[Tgl.Cetak :]]></text>
 					</staticText>
 					<componentElement>
-						<reportElement positionType="Float" x="341" y="37" width="140" height="60" isRemoveLineWhenBlank="true" uuid="dbc7d738-b238-47fc-af74-6d970aa04efe">
+						<reportElement positionType="Float" x="341" y="69" width="140" height="60" isRemoveLineWhenBlank="true" uuid="dbc7d738-b238-47fc-af74-6d970aa04efe">
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
 							<property name="com.jaspersoft.studio.unit.height" value="px"/>
 						</reportElement>
@@ -162,7 +182,7 @@ from temporary_lab order by no ASC]]>
 						</jr:QRCode>
 					</componentElement>
 					<staticText>
-						<reportElement positionType="Float" mode="Transparent" x="-6" y="22" width="206" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="549c73eb-d385-4f22-90ed-e66884f95752">
+						<reportElement positionType="Float" mode="Transparent" x="-6" y="54" width="206" height="15" forecolor="#000000" backcolor="#F0F0DC" uuid="549c73eb-d385-4f22-90ed-e66884f95752">
 							<property name="com.jaspersoft.studio.unit.y" value="px"/>
 						</reportElement>
 						<textElement textAlignment="Center" verticalAlignment="Middle">
@@ -172,7 +192,7 @@ from temporary_lab order by no ASC]]>
 						<text><![CDATA[Clinical Pathologist]]></text>
 					</staticText>
 					<textField isBlankWhenNull="true">
-						<reportElement positionType="Float" x="30" y="94" width="134" height="15" uuid="8e65d4ea-2e1b-44f8-b4d1-76a7f346ca12">
+						<reportElement positionType="Float" x="30" y="126" width="134" height="15" uuid="8e65d4ea-2e1b-44f8-b4d1-76a7f346ca12">
 							<property name="com.jaspersoft.studio.unit.width" value="px"/>
 						</reportElement>
 						<textElement textAlignment="Center" verticalAlignment="Middle">
@@ -182,7 +202,7 @@ from temporary_lab order by no ASC]]>
 						<textFieldExpression><![CDATA[$P{penjab}]]></textFieldExpression>
 					</textField>
 					<componentElement>
-						<reportElement positionType="Float" x="29" y="38" width="140" height="60" isRemoveLineWhenBlank="true" uuid="01d42a90-fe73-4731-be34-1866f74ba11d"/>
+						<reportElement positionType="Float" x="29" y="70" width="140" height="60" isRemoveLineWhenBlank="true" uuid="01d42a90-fe73-4731-be34-1866f74ba11d"/>
 						<jr:QRCode xmlns:jr="http://jasperreports.sourceforge.net/jasperreports/components" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports/components http://jasperreports.sourceforge.net/xsd/components.xsd">
 							<jr:codeExpression><![CDATA[$P{finger}]]></jr:codeExpression>
 						</jr:QRCode>
@@ -633,7 +653,7 @@ from temporary_lab order by no ASC]]>
 					<font fontName="Tahoma" size="10"/>
 					<paragraph lineSpacing="Single"/>
 				</textElement>
-				<textFieldExpression><![CDATA[$F{temp4}]]></textFieldExpression>
+				<textFieldExpression><![CDATA[$F{temp4}==null?null:$F{temp4}.replace((char)160,' ').replaceAll("[ \\t]*\\r?\\n[ \\t]*","\n").replaceAll("[ ]{3,}|\\t+","\n").replaceAll("[ ]{2,}"," ").replaceAll("\\n{2,}","\n").trim()]]></textFieldExpression>
 			</textField>
 			<textField isStretchWithOverflow="true" isBlankWhenNull="true">
 				<reportElement positionType="Float" stretchType="RelativeToTallestObject" x="384" y="1" width="125" height="13" uuid="3de61d47-843c-41b1-a34c-e4d814dfb980"/>
