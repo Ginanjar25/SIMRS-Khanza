@@ -12,6 +12,7 @@ import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URISyntaxException;
@@ -1674,6 +1675,74 @@ public final class validasi {
                 JOptionPane.showMessageDialog(null, "Tidak ada laporan yang berhasil diproses.");
             }
 
+        } catch (Exception e) {
+            System.out.println("Report can't be viewed because: " + e);
+            JOptionPane.showMessageDialog(null, "Report can't be viewed because: " + e.getMessage());
+        }
+    }
+    
+    @SuppressWarnings("unchecked")
+    public void CombinedReportsQry(List<String> reportNames, String dirName, String title, Map<String, Object> parameters, String qry) {
+        try {
+            JasperPrint combinedPrint = null;
+
+            for (String reportName : reportNames) {
+                String fullPath = System.getProperty("user.dir") + File.separator + dirName + File.separator + reportName;
+
+                File reportFile = new File(fullPath);
+                if (!reportFile.exists()) {
+                    System.out.println("File not found: " + fullPath);
+                    continue; // Skip ke file berikutnya
+                }
+
+                try {
+                    ps = connect.prepareStatement(qry);
+                    try {
+                        rs = ps.executeQuery();
+                        JRResultSetDataSource rsdt = new JRResultSetDataSource(rs);
+                        JasperReport report = (JasperReport) JRLoader.loadObject(reportFile);
+                        // Parameter gambar (logo) berupa InputStream habis dibaca report sebelumnya,
+                        // jadi diulang ke awal agar report berikutnya tetap menampilkan gambar.
+                        for(Object nilai:parameters.values()){
+                            if(nilai instanceof InputStream && ((InputStream) nilai).markSupported()){
+                                ((InputStream) nilai).reset();
+                            }
+                        }
+                        JasperPrint print = JasperFillManager.fillReport(report, parameters, rsdt);
+
+                        if (combinedPrint == null) {
+                            combinedPrint = print;
+                        } else {
+                            combinedPrint.getPages().addAll(print.getPages());
+                        }
+                    } catch (Exception rptexcpt) {
+                        System.out.println("Report Can't view because : " + rptexcpt);
+                        JOptionPane.showMessageDialog(null, "Report Can't view because : " + rptexcpt);
+                    } finally {
+                        if(rs!=null){
+                            rs.close();
+                        }
+                        if(ps!=null){
+                            ps.close();
+                        }
+                    }
+
+                } catch (Exception e) {
+                    System.out.println(e);
+                }
+            }
+
+            if (combinedPrint != null) {
+                JasperViewer jasperViewer = new JasperViewer(combinedPrint, false);
+                jasperViewer.setTitle(title);
+                Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+                jasperViewer.setSize(screen.width - 50, screen.height - 50);
+                jasperViewer.setModalExclusionType(ModalExclusionType.TOOLKIT_EXCLUDE);
+                jasperViewer.setLocationRelativeTo(null);
+                jasperViewer.setVisible(true);
+            } else {
+                JOptionPane.showMessageDialog(null, "Tidak ada laporan yang berhasil diproses.");
+            }
         } catch (Exception e) {
             System.out.println("Report can't be viewed because: " + e);
             JOptionPane.showMessageDialog(null, "Report can't be viewed because: " + e.getMessage());

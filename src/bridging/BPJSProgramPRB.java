@@ -33,9 +33,14 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
+import modif.CetakReportSatuLembar;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.X509TrustManager;
@@ -349,6 +354,8 @@ public final class BPJSProgramPRB extends javax.swing.JDialog {
     private void initComponents() {
 
         jPopupMenu1 = new javax.swing.JPopupMenu();
+        MnCetakBerkasPRB = new javax.swing.JMenuItem();
+        MnCetakBerkasPRB1Halaman = new javax.swing.JMenuItem();
         MnSurat = new javax.swing.JMenuItem();
         MnTampilkanObatPRB = new javax.swing.JMenuItem();
         internalFrame1 = new widget.InternalFrame();
@@ -414,6 +421,38 @@ public final class BPJSProgramPRB extends javax.swing.JDialog {
         tbProgramPRB = new widget.Table();
 
         jPopupMenu1.setName("jPopupMenu1"); // NOI18N
+
+        MnCetakBerkasPRB.setBackground(new java.awt.Color(255, 255, 254));
+        MnCetakBerkasPRB.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
+        MnCetakBerkasPRB.setForeground(new java.awt.Color(50, 50, 50));
+        MnCetakBerkasPRB.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png"))); // NOI18N
+        MnCetakBerkasPRB.setText("CETAK BERKAS PRB");
+        MnCetakBerkasPRB.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        MnCetakBerkasPRB.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        MnCetakBerkasPRB.setName("MnCetakBerkasPRB"); // NOI18N
+        MnCetakBerkasPRB.setPreferredSize(new java.awt.Dimension(160, 26));
+        MnCetakBerkasPRB.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                MnCetakBerkasPRBActionPerformed(evt);
+            }
+        });
+        jPopupMenu1.add(MnCetakBerkasPRB);
+
+        MnCetakBerkasPRB1Halaman.setBackground(new java.awt.Color(255, 255, 254));
+        MnCetakBerkasPRB1Halaman.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
+        MnCetakBerkasPRB1Halaman.setForeground(new java.awt.Color(50, 50, 50));
+        MnCetakBerkasPRB1Halaman.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png"))); // NOI18N
+        MnCetakBerkasPRB1Halaman.setText("CETAK BERKAS PRB 1 HALAMAN");
+        MnCetakBerkasPRB1Halaman.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        MnCetakBerkasPRB1Halaman.setHorizontalTextPosition(javax.swing.SwingConstants.RIGHT);
+        MnCetakBerkasPRB1Halaman.setName("MnCetakBerkasPRB1Halaman"); // NOI18N
+        MnCetakBerkasPRB1Halaman.setPreferredSize(new java.awt.Dimension(200, 26));
+        MnCetakBerkasPRB1Halaman.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                MnCetakBerkasPRB1HalamanActionPerformed(evt);
+            }
+        });
+        jPopupMenu1.add(MnCetakBerkasPRB1Halaman);
 
         MnSurat.setBackground(new java.awt.Color(255, 255, 254));
         MnSurat.setFont(new java.awt.Font("Tahoma", 0, 11)); // NOI18N
@@ -595,10 +634,9 @@ public final class BPJSProgramPRB extends javax.swing.JDialog {
         panelGlass9.add(jLabel19);
 
         DTPCari1.setForeground(new java.awt.Color(50, 70, 50));
-        DTPCari1.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "03-03-2025" }));
+        DTPCari1.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "27-11-2025" }));
         DTPCari1.setDisplayFormat("dd-MM-yyyy");
         DTPCari1.setName("DTPCari1"); // NOI18N
-        DTPCari1.setOpaque(false);
         DTPCari1.setPreferredSize(new java.awt.Dimension(95, 23));
         panelGlass9.add(DTPCari1);
 
@@ -609,10 +647,9 @@ public final class BPJSProgramPRB extends javax.swing.JDialog {
         panelGlass9.add(jLabel21);
 
         DTPCari2.setForeground(new java.awt.Color(50, 70, 50));
-        DTPCari2.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "03-03-2025" }));
+        DTPCari2.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "27-11-2025" }));
         DTPCari2.setDisplayFormat("dd-MM-yyyy");
         DTPCari2.setName("DTPCari2"); // NOI18N
-        DTPCari2.setOpaque(false);
         DTPCari2.setPreferredSize(new java.awt.Dimension(95, 23));
         panelGlass9.add(DTPCari2);
 
@@ -906,10 +943,9 @@ public final class BPJSProgramPRB extends javax.swing.JDialog {
 
         Tanggal.setEditable(false);
         Tanggal.setForeground(new java.awt.Color(50, 70, 50));
-        Tanggal.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "03-03-2025" }));
+        Tanggal.setModel(new javax.swing.DefaultComboBoxModel(new String[] { "27-11-2025" }));
         Tanggal.setDisplayFormat("dd-MM-yyyy");
         Tanggal.setName("Tanggal"); // NOI18N
-        Tanggal.setOpaque(false);
         Tanggal.setPreferredSize(new java.awt.Dimension(95, 23));
         Tanggal.addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent evt) {
@@ -1546,6 +1582,69 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         }
     }//GEN-LAST:event_tbProgramPRBMouseClicked
 
+    private void MnCetakBerkasPRBActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnCetakBerkasPRBActionPerformed
+        cetakBerkasPRB(false);
+    }//GEN-LAST:event_MnCetakBerkasPRBActionPerformed
+
+    private void MnCetakBerkasPRB1HalamanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnCetakBerkasPRB1HalamanActionPerformed
+        cetakBerkasPRB(true);
+    }//GEN-LAST:event_MnCetakBerkasPRB1HalamanActionPerformed
+
+    /**
+     * Cetak berkas PRB (SEP + Surat Rujuk Balik) untuk data terpilih.
+     * @param satuHalaman true: SEP dan SRB digabung dalam satu lembar A4, false: tiap berkas satu halaman
+     */
+    private void cetakBerkasPRB(boolean satuHalaman){
+        if(tbProgramPRB.getSelectedRow()!= -1){
+            this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            Map<String, Object> param = new HashMap<>();
+            param.put("namars",akses.getnamars());
+            param.put("alamatrs",akses.getalamatrs());
+            param.put("kotars",akses.getkabupatenrs());
+            param.put("propinsirs",akses.getpropinsirs());
+            param.put("kontakrs",akses.getkontakrs());
+            param.put("logo",Sequel.cariGambar("select gambar.bpjs from gambar"));
+            param.put("finger","Dikeluarkan di "+akses.getnamars()+", Kabupaten/Kota "+akses.getkabupatenrs()+"\nDitandatangani secara elektronik oleh "+tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(),10).toString()+"\nID "+tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(),9).toString()+"\n"+Valid.SetTgl3(tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(),8).toString()));  
+            param.put("prb", Sequel.cariIsi("select bpjs_prb.prb from bpjs_prb where bpjs_prb.no_sep=?", tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(), 6).toString()));
+            param.put("parameter", tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(), 6).toString());
+            obat="";
+            z=1;
+            for(i=0;i<tbObat.getRowCount();i++){
+                if(Valid.SetAngka(tbObat.getValueAt(i,0).toString())>0){
+                    obat=obat+z+". "+tbObat.getValueAt(i,3).toString().trim()+"x"+tbObat.getValueAt(i,4).toString().trim()+"  "+tbObat.getValueAt(i,2).toString()+"  "+tbObat.getValueAt(i,0).toString()+"\n";
+                    z++;
+                }
+            }
+            param.put("obatpasien",obat);
+            List<String> reports = Arrays.asList( "rptBridgingSEP.jasper", "rptBridgingSuratSRB.jasper");
+            String sql="select bridging_sep.no_sep, bridging_sep.no_rawat,bridging_sep.nomr,bridging_sep.nama_pasien,bridging_sep.tglsep," +
+                "bridging_sep.tglrujukan,bridging_sep.no_rujukan,bridging_sep.kdppkrujukan, " +
+                "bridging_sep.nmppkrujukan,bridging_sep.kdppkpelayanan,bridging_sep.nmppkpelayanan, " +
+                "if(bridging_sep.jnspelayanan='1','Rawat Inap','Rawat Jalan'),bridging_sep.catatan,bridging_sep.diagawal, " +
+                "bridging_sep.nmdiagnosaawal,bridging_sep.kdpolitujuan,bridging_sep.nmpolitujuan, " +
+                "if(bridging_sep.klsrawat='1','Kelas 1',if(bridging_sep.klsrawat='2','Kelas 2','Kelas 3'))," +
+                "if(bridging_sep.lakalantas='0','Kasus Kecelakaan','Bukan Kasus Kecelakaan')," +
+                "concat(bridging_sep.nmkec,', ',bridging_sep.nmkab,', ',bridging_sep.nmprop) as lokasilaka,bridging_sep.user, " +
+                "bridging_sep.tanggal_lahir,bridging_sep.peserta,bridging_sep.jkel,bridging_sep.no_kartu," +
+                "bridging_sep.asal_rujukan,bridging_sep.eksekutif,bridging_sep.cob,bridging_sep.notelep," +
+                "bridging_sep.tujuankunjungan,bridging_sep.flagprosedur,bridging_sep.klsnaik,bridging_sep.pembiayaan," +
+                "bridging_sep.nmdpdjp,bridging_srb_bpjs.no_srb,bridging_srb_bpjs.tgl_srb, bridging_srb_bpjs.alamat, bridging_srb_bpjs.email, bridging_srb_bpjs.tgl_srb,"+
+                "bridging_srb_bpjs.kodedpjp,bridging_srb_bpjs.nmdpjp,bridging_srb_bpjs.kodeprogram,bridging_srb_bpjs.namaprogram,"+
+                "bridging_srb_bpjs.keterangan,bridging_srb_bpjs.saran,if(bridging_sep.jkel='L','Laki-Laki','Perempuan') as jkel from bridging_sep inner join bridging_srb_bpjs "+
+                "on bridging_srb_bpjs.no_sep=bridging_sep.no_sep where bridging_sep.no_sep='"+tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(),6).toString()+"' "+
+                "and bridging_srb_bpjs.no_srb='"+tbProgramPRB.getValueAt(tbProgramPRB.getSelectedRow(),7).toString()+"'";
+            if(satuHalaman){
+                CetakReportSatuLembar.tampilkan(reports, "report", "::[ Berkas PRB ]::", param, sql);
+            }else{
+                Valid.CombinedReportsQry(reports, "report", "::[ Berkas PRB ]::", param, sql);
+            }
+            this.setCursor(Cursor.getDefaultCursor());
+        }else{
+            JOptionPane.showMessageDialog(null,"Maaf, silahkan pilih data Program PRB yang mau dicetak...!!!!");
+            BtnBatal.requestFocus();
+        }
+    }
+
     /**
     * @param args the command line arguments
     */
@@ -1582,6 +1681,8 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private widget.TextBox KdProgram;
     private widget.TextBox Keterangan;
     private widget.Label LCount;
+    private javax.swing.JMenuItem MnCetakBerkasPRB;
+    private javax.swing.JMenuItem MnCetakBerkasPRB1Halaman;
     private javax.swing.JMenuItem MnSurat;
     private javax.swing.JMenuItem MnTampilkanObatPRB;
     private widget.TextBox NmDPJP;
@@ -1835,12 +1936,15 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 }
             }
             
-            Valid.tabelKosong(tabMode2); 
-            
+            Valid.tabelKosong(tabMode2);
+
+            // Kode obat yang sudah tampil, agar obat yang dikirim BPJS lebih dari sekali tetap muncul satu baris
+            Set<String> kodeTampil=new HashSet<>();
             for(i=0;i<z;i++){
                 tabMode2.addRow(new Object[] {
                     jumlah[i],kodeobat[i],namaobat[i],signa1[i],signa2[i]
                 });
+                kodeTampil.add(kodeobat[i].trim());
             }
             
             headers = new HttpHeaders();
@@ -1860,9 +1964,11 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 //response = root.path("response");
                 if(response.path("list").isArray()){
                     for(JsonNode list:response.path("list")){
-                        tabMode2.addRow(new Object[]{
-                            "",list.path("kode").asText(),list.path("nama").asText(),"",""
-                        });
+                        if(kodeTampil.add(list.path("kode").asText().trim())){
+                            tabMode2.addRow(new Object[]{
+                                "",list.path("kode").asText(),list.path("nama").asText(),"",""
+                            });
+                        }
                     }
                 }
             }else {
