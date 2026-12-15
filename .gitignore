@@ -8,3 +8,7 @@ setting/database.xml
 /KhanzaHMSServiceMobileJKNERM/dist
 *.properties
 *.class
+
+# Alat bantu laporan A4 (template + skrip render), tidak ikut repo
+/docs/laporan/_template-a4.html
+/docs/laporan/render-a4.ps1

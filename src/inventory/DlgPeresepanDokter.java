@@ -5386,6 +5386,7 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
          if (FILTEROBATPENJAB.equals("yes")) {
              switch (KdPj.getText()) {
                  case "BPJ":
+                 case "A07": // RSPW: penjab A07 memakai daftar obat yang sama dengan BPJS
                      return " and (databarang_filter.kd_pj like '%BPJ%' or databarang.kode_brng not like 'OBT%') ";
                  default:
                      return "";
