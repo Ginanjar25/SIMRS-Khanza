@@ -85,16 +85,9 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
         JSONArray waitingList = new JSONArray();
 
         // Yang dipanggil = pasien yang dibuka dokter (no_rawat), BUKAN baris pertama antripoli.
-        // Nomor = no_tiket_poli (Lembar 2 tiket anjungan, mis. SAR-B008) dari side_db.anjungan_antrean_poli.
+        // Nomor diambil dari antripoli saja (poli_bpjs - no_antrian), tidak dari tiket anjungan.
         String nomorDipanggil = Sequel.cariIsi(
-            "SELECT aap.no_tiket_poli FROM antripoli ap " +
-            "INNER JOIN side_db.anjungan_antrean_poli aap ON aap.no_rawat = ap.no_rawat " +
-            "WHERE ap.no_rawat = ?", no_rawat);
-        if (nomorDipanggil.equals("")) {
-            // Pasien tanpa tiket anjungan (daftar langsung di SIMRS): format lama poli_bpjs - no_antrian.
-            nomorDipanggil = Sequel.cariIsi(
-                "SELECT CONCAT(IFNULL(ap.poli_bpjs, ''), ' - ', ap.no_antrian) FROM antripoli ap WHERE ap.no_rawat = ?", no_rawat);
-        }
+            "SELECT CONCAT(IFNULL(ap.poli_bpjs, ''), ' - ', ap.no_antrian) FROM antripoli ap WHERE ap.no_rawat = ?", no_rawat);
         if (nomorDipanggil.equals("")) {
             nomorDipanggil = no_reg;
         }
@@ -105,9 +98,10 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
 
         // Daftar tunggu: pasien berikutnya selain yang sedang dipanggil.
         ps = koneksi.prepareStatement(
-            "SELECT ap.no_rawat, aap.no_tiket_poli AS no_reg " +
+            "SELECT ap.kd_dokter, ap.kd_poli, ap.status, ap.no_rawat, ap.no_antrian, " +
+            "DATE(NOW()) AS tanggal, CONCAT(ap.poli_bpjs, ' - ', ap.no_antrian) AS no_reg, " +
+            "ap.created_at, ap.updated_at, rp.stts " +
             "FROM antripoli ap INNER JOIN reg_periksa rp ON rp.no_rawat = ap.no_rawat " +
-            "INNER JOIN side_db.anjungan_antrean_poli aap ON aap.no_rawat = ap.no_rawat " +
             "WHERE ap.kd_dokter = ? " +
             "AND ap.kd_poli = ? AND ap.status != '2' " +
             "AND DATE(ap.created_at) = DATE(NOW()) " +
@@ -138,11 +132,20 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
         jsonBody.put("waitingList", waitingList);
 
         String getIP = Sequel.cariIsi("select ruang_poli from side_db.set_ip_antrean where ip_address = ?", akses.getalamatip());
-        if (getIP.equals("") || linkPoli.equals("")) {
-            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIANPOLI kosong
+        URL url = new URL(link + "/poli/" + getIP);
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setConnectTimeout(3000); // Timeout koneksi 2 detik
+        connection.setReadTimeout(3000);
+        connection.setRequestMethod("POST");
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setDoOutput(true);
+
+        String jsonInputString = jsonBody.toString();
+        try (OutputStream os = connection.getOutputStream()) {
+            byte[] input = jsonInputString.getBytes("utf-8");
+            os.write(input, 0, input.length);
         }
-        URL url = new URL(linkPoli + "/poli/" + getIP);
-        kirimPOST(url, jsonBody.toString());
+        connection.getResponseCode();
     } catch (Exception e) {
         e.printStackTrace();
     } finally {
@@ -193,10 +196,9 @@ public void kirimAntrianAwal(String kd_poli, String kd_dokter) {
         JSONArray waitingList = new JSONArray();
         ps = koneksi.prepareStatement(
             "SELECT ap.kd_dokter, ap.kd_poli, ap.status, ap.no_rawat, ap.no_antrian, " +
-            "DATE(NOW()) AS tanggal, aap.no_tiket_poli AS no_reg, " +
+            "DATE(NOW()) AS tanggal, CONCAT(ap.poli_bpjs, ' - ', ap.no_antrian) AS no_reg, " +
             "ap.created_at, ap.updated_at, rp.stts " +
             "FROM antripoli ap INNER JOIN reg_periksa rp ON rp.no_rawat = ap.no_rawat " +
-            "INNER JOIN side_db.anjungan_antrean_poli aap ON aap.no_rawat = ap.no_rawat " +
             "WHERE ap.kd_dokter = ? " +
             "AND ap.kd_poli = ? AND ap.status != '2' " +
             "AND DATE(ap.created_at) = DATE(NOW()) " +
