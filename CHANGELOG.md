@@ -19,6 +19,8 @@ PANDUAN MENGISI
 ### Ditambahkan
 
 - **Billing Ralan & Ranap**: Saat billing disimpan dengan piutang ke akun PIUTANG KARYAWAN, muncul daftar karyawan aktif untuk memilih karyawan yang menanggung piutang tersebut (cari dengan NIK atau nama, klik dua kali atau tombol Pilih). Penanggung wajib dipilih: bila daftar ditutup tanpa memilih, billing tidak disimpan. Saat nota salah dihapus, data penanggung ikut terhapus. (Kasir)
+- **Rawat Jalan**: Di tab Pemeriksaan (SOAP), di bawah isian SOAP kini ada input Diagnosa (ICD-10) di kiri dan Prosedur (ICD-9-CM) di kanan, seperti E-Klaim. Ketik kode/nama di kotak cari di sebelah judul, pilih dengan Enter atau klik. Kode pertama menjadi Primary (disorot biru), berikutnya Secondary (di bawahnya, sedikit menjorok). Arahkan kursor ke nama untuk melihat nama lengkap. Panel bisa ditutup/dibuka dengan klik bilah judulnya; saat tertutup tetap menampilkan ringkasan kode yang sudah diisi. Klik label "Secondary" untuk menjadikannya Primary, klik × untuk menghapus. Data langsung tersimpan ke Diagnosa pasien tanpa perlu menekan Simpan. (Dokter Rawat Jalan)
+- **Awal Medis IGD**: Di bawah isian Diagnosis/Asesmen kini ada input Diagnosa (ICD-10) dan Prosedur (ICD-9-CM) yang sama seperti di SOAP Rawat Jalan, termasuk bisa dibuka/ditutup. Data langsung tersimpan ke Diagnosa pasien tanpa perlu menekan Simpan. (Dokter IGD)
 
 ### Diubah
 
