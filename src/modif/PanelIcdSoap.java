@@ -1,0 +1,566 @@
+package modif;
+
+import fungsi.akses;
+import fungsi.koneksiDB;
+import fungsi.sekuel;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.Rectangle;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListModel;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+
+/**
+ * Input diagnosa (ICD-10) dan prosedur (ICD-9-CM) di form SOAP Rawat Jalan dan Awal Medis IGD, tampilan mirip E-Klaim:
+ * baris Primary di atas, Secondary di bawahnya sedikit menjorok.
+ * Data langsung disimpan ke diagnosa_pasien / prosedur_pasien saat kode dipilih, dihapus,
+ * atau dijadikan Primary (prioritas 1), tanpa menunggu tombol Simpan form.
+ */
+public class PanelIcdSoap extends JPanel {
+    private static final Font HURUF=new Font("Tahoma",0,11);
+    private static final Font HURUF_TEBAL=new Font("Tahoma",1,11);
+    private static final Color WARNA_TEKS=new Color(50,50,50);
+    private static final Color WARNA_GARIS=new Color(200,200,200);
+    private final Connection koneksi=koneksiDB.condb();
+    private final sekuel Sequel=new sekuel();
+    private final String status;
+    /** Tinggi bilah buka/tutup dan tinggi isi saat terbuka. */
+    public static final int TINGGI_BILAH=22,TINGGI_ISI=115;
+    /** Status buka/tutup terakhir, diingat selama aplikasi berjalan untuk form yang dibuka berikutnya. */
+    private static boolean terakhirterbuka=true;
+    private boolean terbuka=terakhirterbuka;
+    /** Hak akses form pemakai, sebagai tambahan hak akses Diagnosa Pasien. */
+    private final BooleanSupplier hakaksesform;
+    private final BagianIcd bagianDiagnosa,bagianProsedur;
+    private final JPanel isiPanel=new JPanel(new GridLayout(1,2));
+    private final JLabel bilah=new JLabel();
+    private Runnable saatBukaTutup;
+    private String norawat="",norm="";
+
+    /**
+     * @param status       status rawat pada diagnosa_pasien/prosedur_pasien, "Ralan" atau "Ranap"
+     * @param hakaksesform hak akses form pemakai; bila true, user boleh mengubah ICD walau tidak punya akses Diagnosa Pasien
+     */
+    public PanelIcdSoap(String status,BooleanSupplier hakaksesform){
+        this.status=status;
+        this.hakaksesform=hakaksesform;
+        setLayout(new BorderLayout());
+        setBackground(Color.WHITE);
+        setBorder(BorderFactory.createMatteBorder(1,0,0,0,WARNA_GARIS));
+
+        // Bilah judul: klik untuk buka/tutup, saat tertutup menampilkan ringkasan kode
+        bilah.setFont(HURUF);
+        bilah.setForeground(WARNA_TEKS);
+        bilah.setOpaque(true);
+        bilah.setBackground(new Color(240,245,240));
+        bilah.setBorder(BorderFactory.createEmptyBorder(0,8,0,8));
+        bilah.setPreferredSize(new Dimension(100,TINGGI_BILAH));
+        bilah.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        bilah.setToolTipText("Klik untuk membuka/menutup input Diagnosa & Prosedur");
+        bilah.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                setTerbuka(!terbuka);
+            }
+        });
+        add(bilah,BorderLayout.PAGE_START);
+
+        // Diagnosa di kiri, Prosedur di kanan agar hemat tinggi
+        isiPanel.setBackground(Color.WHITE);
+        bagianDiagnosa=new BagianIcd(true);
+        bagianProsedur=new BagianIcd(false);
+        bagianDiagnosa.setBorder(BorderFactory.createMatteBorder(0,0,0,1,WARNA_GARIS));
+        isiPanel.add(bagianDiagnosa);
+        isiPanel.add(bagianProsedur);
+        add(isiPanel,BorderLayout.CENTER);
+        isiPanel.setVisible(terbuka);
+        perbaruiBilah();
+    }
+
+    /** Menampilkan diagnosa & prosedur milik no rawat tersebut. */
+    public void setNoRawat(String norawat){
+        this.norawat=norawat==null?"":norawat.trim();
+        norm=this.norawat.equals("")?"":Sequel.cariIsi("select reg_periksa.no_rkm_medis from reg_periksa where reg_periksa.no_rawat=?",this.norawat);
+        tampil();
+    }
+
+    public void tampil(){
+        bagianDiagnosa.tampil();
+        bagianProsedur.tampil();
+        perbaruiBilah();
+    }
+
+    /** Tinggi panel sesuai status buka/tutup, dipakai form induk untuk mengatur ukuran. */
+    public int getTinggi(){
+        return terbuka?TINGGI_BILAH+TINGGI_ISI:TINGGI_BILAH;
+    }
+
+    @Override
+    public Dimension getPreferredSize(){
+        return new Dimension(super.getPreferredSize().width,getTinggi());
+    }
+
+    /** Dipanggil setelah panel dibuka/ditutup, agar form induk menyesuaikan tinggi. */
+    public void setSaatBukaTutup(Runnable saatBukaTutup){
+        this.saatBukaTutup=saatBukaTutup;
+    }
+
+    public void setTerbuka(boolean buka){
+        terbuka=buka;
+        terakhirterbuka=buka;
+        isiPanel.setVisible(terbuka);
+        perbaruiBilah();
+        if(saatBukaTutup!=null){
+            saatBukaTutup.run();
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void perbaruiBilah(){
+        String panah=terbuka?"\u25BC":"\u25BA";
+        if(terbuka){
+            bilah.setText("<html>"+panah+"&nbsp; <b>Diagnosa &amp; Prosedur</b> <font color='#888888'>(klik untuk menutup)</font></html>");
+        }else{
+            bilah.setText("<html>"+panah+"&nbsp; <b>Diagnosa:</b> "+ringkas(bagianDiagnosa.isi)+
+                " &nbsp;&nbsp; <b>Prosedur:</b> "+ringkas(bagianProsedur.isi)+" &nbsp;<font color='#888888'>(klik untuk membuka)</font></html>");
+        }
+    }
+
+    /** Daftar kode dipisah koma, kode pertama (Primary) ditebalkan. */
+    private static String ringkas(List<String[]> daftar){
+        if(daftar.isEmpty()){
+            return "<font color='#888888'>-</font>";
+        }
+        StringBuilder sb=new StringBuilder();
+        for(int i=0;i<daftar.size();i++){
+            if(i>0){
+                sb.append(", ");
+            }
+            sb.append(i==0?"<font color='#006EA0'><b>"+daftar.get(i)[0]+"</b></font>":daftar.get(i)[0]);
+        }
+        return sb.toString();
+    }
+
+    /** Boleh menambah/menghapus ICD: hak akses Diagnosa Pasien atau hak akses form pemakai. */
+    private boolean bolehUbah(){
+        return akses.getdiagnosa_pasien()||hakaksesform.getAsBoolean();
+    }
+
+    /** Satu bagian: Diagnosa (ICD-10) atau Prosedur (ICD-9-CM). */
+    private class BagianIcd extends JPanel {
+        private final boolean diagnosa;
+        private final String tabel,kolomkode;
+        private final JPanel daftar=new JPanel();
+        private JPanel panelcari;
+        private final widget.TextBox TCari=new widget.TextBox();
+        private final DefaultListModel<String[]> modelSaran=new DefaultListModel<>();
+        private final JList<String[]> listSaran=new JList<>(modelSaran);
+        private final JPopupMenu popupSaran=new JPopupMenu();
+        private final Timer timerCari;
+        private final List<String[]> isi=new ArrayList<>();
+
+        private BagianIcd(boolean diagnosa){
+            this.diagnosa=diagnosa;
+            this.tabel=diagnosa?"diagnosa_pasien":"prosedur_pasien";
+            this.kolomkode=diagnosa?"kd_penyakit":"kode";
+            setLayout(new BorderLayout(0,2));
+            setBackground(Color.WHITE);
+
+            // Kepala: judul lalu kotak cari tepat di sebelahnya
+            JLabel judul=new JLabel(diagnosa?
+                "<html><b>Diagnosa</b> <font color='#888888'>ICD-10</font></html>":
+                "<html><b>Prosedur</b> <font color='#888888'>ICD-9-CM</font></html>");
+            judul.setFont(HURUF);
+            judul.setForeground(WARNA_TEKS);
+            judul.setPreferredSize(new Dimension(115,23));
+
+            TCari.setBackground(new Color(255,255,235));
+            TCari.setToolTipText(diagnosa?"Ketik kode/nama diagnosa (min. 2 huruf), pilih dengan Enter atau klik":"Ketik kode/nama prosedur (min. 2 huruf), pilih dengan Enter atau klik");
+            panelcari=new JPanel(new BorderLayout());
+            panelcari.setOpaque(false);
+            panelcari.add(TCari,BorderLayout.CENTER);
+            panelcari.setVisible(bolehUbah());
+
+            JPanel kepala=new JPanel(new BorderLayout(4,0));
+            kepala.setOpaque(false);
+            kepala.setBorder(BorderFactory.createEmptyBorder(4,8,0,8));
+            kepala.add(judul,BorderLayout.WEST);
+            kepala.add(panelcari,BorderLayout.CENTER);
+            add(kepala,BorderLayout.PAGE_START);
+
+            daftar.setLayout(new BoxLayout(daftar,BoxLayout.Y_AXIS));
+            daftar.setBackground(Color.WHITE);
+            JPanel pembungkus=new PanelIkutLebar();
+            pembungkus.setBackground(Color.WHITE);
+            pembungkus.add(daftar,BorderLayout.PAGE_START);
+            JScrollPane scroll=new JScrollPane(pembungkus);
+            scroll.setBorder(BorderFactory.createEmptyBorder(0,8,2,4));
+            scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+            scroll.getVerticalScrollBar().setUnitIncrement(16);
+            scroll.setBackground(Color.WHITE);
+            scroll.getViewport().setBackground(Color.WHITE);
+            // Bila daftar tidak perlu di-scroll, roda mouse diteruskan ke form induk
+            scroll.addMouseWheelListener(e->{
+                if(!scroll.getVerticalScrollBar().isVisible()&&PanelIcdSoap.this.getParent()!=null){
+                    PanelIcdSoap.this.getParent().dispatchEvent(SwingUtilities.convertMouseEvent(scroll,e,PanelIcdSoap.this.getParent()));
+                }
+            });
+            add(scroll,BorderLayout.CENTER);
+
+            listSaran.setFont(HURUF);
+            listSaran.setFocusable(false);
+            listSaran.setCellRenderer((list,nilai,index,dipilih,fokus)->{
+                JLabel l=new JLabel(nilai[0]+"  -  "+nilai[1]);
+                l.setFont(HURUF);
+                l.setOpaque(true);
+                l.setBorder(BorderFactory.createEmptyBorder(2,4,2,4));
+                l.setBackground(dipilih?new Color(255,244,200):Color.WHITE);
+                l.setForeground(WARNA_TEKS);
+                return l;
+            });
+            listSaran.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    pilihSaran();
+                }
+            });
+            JScrollPane scrollsaran=new JScrollPane(listSaran);
+            scrollsaran.setPreferredSize(new Dimension(480,200));
+            popupSaran.setFocusable(false);
+            popupSaran.setLayout(new BorderLayout());
+            popupSaran.add(scrollsaran,BorderLayout.CENTER);
+
+            timerCari=new Timer(300,e->cariSaran());
+            timerCari.setRepeats(false);
+            TCari.getDocument().addDocumentListener(new DocumentListener() {
+                @Override
+                public void insertUpdate(DocumentEvent e) {timerCari.restart();}
+                @Override
+                public void removeUpdate(DocumentEvent e) {timerCari.restart();}
+                @Override
+                public void changedUpdate(DocumentEvent e) {timerCari.restart();}
+            });
+            TCari.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    if(!popupSaran.isVisible()||modelSaran.isEmpty()){
+                        return;
+                    }
+                    int baris=listSaran.getSelectedIndex();
+                    if(e.getKeyCode()==KeyEvent.VK_DOWN){
+                        listSaran.setSelectedIndex(Math.min(baris+1,modelSaran.size()-1));
+                        listSaran.ensureIndexIsVisible(listSaran.getSelectedIndex());
+                        e.consume();
+                    }else if(e.getKeyCode()==KeyEvent.VK_UP){
+                        listSaran.setSelectedIndex(Math.max(baris-1,0));
+                        listSaran.ensureIndexIsVisible(listSaran.getSelectedIndex());
+                        e.consume();
+                    }else if(e.getKeyCode()==KeyEvent.VK_ENTER){
+                        pilihSaran();
+                        e.consume();
+                    }else if(e.getKeyCode()==KeyEvent.VK_ESCAPE){
+                        popupSaran.setVisible(false);
+                        e.consume();
+                    }
+                }
+            });
+            tampilDaftar();
+        }
+
+        /** Mencari kode ICD sesuai ketikan, maksimal 50 baris. */
+        private void cariSaran(){
+            String kata=TCari.getText().trim();
+            modelSaran.clear();
+            if(kata.length()<2){
+                popupSaran.setVisible(false);
+                return;
+            }
+            PreparedStatement ps=null;
+            ResultSet rs=null;
+            try {
+                if(diagnosa){
+                    ps=koneksi.prepareStatement(
+                        "select penyakit.kd_penyakit,penyakit.nm_penyakit from penyakit where penyakit.kd_penyakit like ? or penyakit.nm_penyakit like ? "+
+                        "order by penyakit.kd_penyakit limit 50");
+                }else{
+                    ps=koneksi.prepareStatement(
+                        "select icd9.kode,icd9.deskripsi_panjang from icd9 where icd9.kode like ? or icd9.deskripsi_panjang like ? "+
+                        "order by icd9.kode limit 50");
+                }
+                ps.setString(1,kata+"%");
+                ps.setString(2,"%"+kata+"%");
+                rs=ps.executeQuery();
+                while(rs.next()){
+                    modelSaran.addElement(new String[]{rs.getString(1),rs.getString(2)});
+                }
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            } finally{
+                try {
+                    if(rs!=null){
+                        rs.close();
+                    }
+                    if(ps!=null){
+                        ps.close();
+                    }
+                } catch (Exception e) {
+                }
+            }
+            if(modelSaran.isEmpty()){
+                popupSaran.setVisible(false);
+            }else{
+                listSaran.setSelectedIndex(0);
+                if(TCari.isShowing()){
+                    popupSaran.show(TCari,0,TCari.getHeight());
+                    TCari.requestFocusInWindow();
+                }
+            }
+        }
+
+        private void pilihSaran(){
+            String[] dipilih=listSaran.getSelectedValue();
+            popupSaran.setVisible(false);
+            if(dipilih==null){
+                return;
+            }
+            tambah(dipilih[0]);
+            TCari.setText("");
+            TCari.requestFocusInWindow();
+        }
+
+        /** Menyimpan kode baru dengan prioritas terakhir (Primary bila belum ada). */
+        private void tambah(String kode){
+            if(norawat.equals("")){
+                JOptionPane.showMessageDialog(null,"Silahkan pilih pasien terlebih dahulu...!");
+                return;
+            }
+            for(String[] baris:isi){
+                if(baris[0].equals(kode)){
+                    JOptionPane.showMessageDialog(null,"Kode "+kode+" sudah ada...!");
+                    return;
+                }
+            }
+            String prioritas=Sequel.cariIsi("select ifnull(max("+tabel+".prioritas)+1,1) from "+tabel+" where "+tabel+".no_rawat=? and "+tabel+".status='"+status+"'",norawat);
+            if(diagnosa){
+                String statuspenyakit=Sequel.cariInteger(
+                    "select count(diagnosa_pasien.kd_penyakit) from diagnosa_pasien inner join reg_periksa on diagnosa_pasien.no_rawat=reg_periksa.no_rawat "+
+                    "where reg_periksa.no_rkm_medis=? and diagnosa_pasien.kd_penyakit=?",norm,kode)>0?"Lama":"Baru";
+                Sequel.menyimpantf("diagnosa_pasien","?,?,?,?,?","Diagnosa",5,new String[]{
+                    norawat,kode,status,prioritas,statuspenyakit
+                });
+            }else{
+                Sequel.menyimpantf("prosedur_pasien","?,?,?,?","Prosedur",4,new String[]{
+                    norawat,kode,status,prioritas
+                });
+            }
+            tampil();
+        }
+
+        private void hapus(String kode,String nama){
+            if(JOptionPane.showConfirmDialog(null,"Hapus "+kode+" - "+nama+" ?","Konfirmasi",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION){
+                return;
+            }
+            if(Sequel.queryu2tf("delete from "+tabel+" where no_rawat=? and "+kolomkode+"=? and status=?",3,new String[]{norawat,kode,status})){
+                List<String> urutan=new ArrayList<>();
+                for(String[] baris:isi){
+                    if(!baris[0].equals(kode)){
+                        urutan.add(baris[0]);
+                    }
+                }
+                simpanUrutan(urutan);
+            }
+            tampil();
+        }
+
+        /** Menjadikan kode tersebut Primary, yang lain bergeser ke bawah. */
+        private void jadikanPrimary(String kode){
+            List<String> urutan=new ArrayList<>();
+            urutan.add(kode);
+            for(String[] baris:isi){
+                if(!baris[0].equals(kode)){
+                    urutan.add(baris[0]);
+                }
+            }
+            simpanUrutan(urutan);
+            tampil();
+        }
+
+        /** Mengisi ulang prioritas 1..n sesuai urutan. */
+        private void simpanUrutan(List<String> urutan){
+            for(int i=0;i<urutan.size();i++){
+                Sequel.queryu2tf("update "+tabel+" set prioritas=? where no_rawat=? and "+kolomkode+"=? and status=?",4,new String[]{
+                    String.valueOf(i+1),norawat,urutan.get(i),status
+                });
+            }
+        }
+
+        private void tampil(){
+            panelcari.setVisible(bolehUbah());
+            isi.clear();
+            if(!norawat.equals("")){
+                PreparedStatement ps=null;
+                ResultSet rs=null;
+                try {
+                    if(diagnosa){
+                        ps=koneksi.prepareStatement(
+                            "select diagnosa_pasien.kd_penyakit,penyakit.nm_penyakit from diagnosa_pasien inner join penyakit on diagnosa_pasien.kd_penyakit=penyakit.kd_penyakit "+
+                            "where diagnosa_pasien.no_rawat=? and diagnosa_pasien.status=? order by diagnosa_pasien.prioritas");
+                    }else{
+                        ps=koneksi.prepareStatement(
+                            "select prosedur_pasien.kode,icd9.deskripsi_panjang from prosedur_pasien inner join icd9 on prosedur_pasien.kode=icd9.kode "+
+                            "where prosedur_pasien.no_rawat=? and prosedur_pasien.status=? order by prosedur_pasien.prioritas");
+                    }
+                    ps.setString(1,norawat);
+                    ps.setString(2,status);
+                    rs=ps.executeQuery();
+                    while(rs.next()){
+                        isi.add(new String[]{rs.getString(1),rs.getString(2)});
+                    }
+                } catch (Exception e) {
+                    System.out.println("Notifikasi : "+e);
+                } finally{
+                    try {
+                        if(rs!=null){
+                            rs.close();
+                        }
+                        if(ps!=null){
+                            ps.close();
+                        }
+                    } catch (Exception e) {
+                    }
+                }
+            }
+            tampilDaftar();
+            perbaruiBilah();
+        }
+
+
+        /** Menyusun daftar: Primary paling atas, Secondary di bawahnya sedikit menjorok. */
+        private void tampilDaftar(){
+            daftar.removeAll();
+            if(isi.isEmpty()){
+                JLabel kosong=new JLabel(norawat.equals("")?"-":"Belum ada "+(diagnosa?"diagnosa":"prosedur"));
+                kosong.setFont(HURUF);
+                kosong.setForeground(Color.GRAY);
+                kosong.setBorder(BorderFactory.createEmptyBorder(4,2,4,0));
+                kosong.setAlignmentX(LEFT_ALIGNMENT);
+                daftar.add(kosong);
+            }else{
+                for(int i=0;i<isi.size();i++){
+                    daftar.add(barisIcd(isi.get(i),i==0));
+                }
+            }
+            daftar.revalidate();
+            daftar.repaint();
+        }
+
+        /** Satu baris: [kode] nama ... status ×. Nama panjang dipotong, lengkapnya di tooltip. */
+        private JPanel barisIcd(String[] data,boolean primary){
+            final String kode=data[0],nama=data[1];
+            JPanel baris=new JPanel(new BorderLayout(6,0));
+            baris.setOpaque(true);
+            baris.setBackground(primary?new Color(235,245,255):Color.WHITE);
+            baris.setAlignmentX(LEFT_ALIGNMENT);
+            baris.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0,primary?0:18,1,0,Color.WHITE),
+                BorderFactory.createCompoundBorder(
+                    BorderFactory.createMatteBorder(0,0,1,0,new Color(235,235,235)),
+                    BorderFactory.createEmptyBorder(2,4,2,4))));
+            baris.setMaximumSize(new Dimension(Integer.MAX_VALUE,24));
+
+            JLabel lkode=new JLabel(kode);
+            lkode.setFont(HURUF_TEBAL);
+            lkode.setHorizontalAlignment(JLabel.CENTER);
+            lkode.setOpaque(true);
+            lkode.setBackground(primary?new Color(0,110,160):new Color(240,250,250));
+            lkode.setForeground(primary?Color.WHITE:new Color(0,90,90));
+            lkode.setBorder(BorderFactory.createLineBorder(primary?new Color(0,110,160):new Color(0,150,150)));
+            lkode.setPreferredSize(new Dimension(52,18));
+            baris.add(lkode,BorderLayout.WEST);
+
+            JLabel lnama=new JLabel(nama);
+            lnama.setFont(primary?HURUF_TEBAL:HURUF);
+            lnama.setForeground(WARNA_TEKS);
+            lnama.setToolTipText(kode+" - "+nama);
+            baris.add(lnama,BorderLayout.CENTER);
+
+            JPanel kanan=new JPanel(new FlowLayout(FlowLayout.RIGHT,4,0));
+            kanan.setOpaque(false);
+            JLabel lstatus=new JLabel(primary?"Primary":"Secondary");
+            lstatus.setFont(new Font("Tahoma",0,10));
+            lstatus.setForeground(primary?new Color(0,110,160):Color.GRAY);
+            if(!primary&&bolehUbah()){
+                lstatus.setToolTipText("Klik untuk menjadikan Primary");
+                lstatus.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                lstatus.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        jadikanPrimary(kode);
+                    }
+                });
+            }
+            kanan.add(lstatus);
+
+            if(bolehUbah()){
+                JLabel lhapus=new JLabel("\u00D7");
+                lhapus.setFont(new Font("Tahoma",1,13));
+                lhapus.setForeground(new Color(200,50,50));
+                lhapus.setToolTipText("Hapus "+kode);
+                lhapus.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                lhapus.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        hapus(kode,nama);
+                    }
+                });
+                kanan.add(lhapus);
+            }
+            baris.add(kanan,BorderLayout.EAST);
+            return baris;
+        }
+    }
+
+    /** Panel di dalam JScrollPane yang lebarnya mengikuti viewport, agar label panjang terpotong bukan melebar. */
+    private static class PanelIkutLebar extends JPanel implements Scrollable {
+        private PanelIkutLebar(){
+            super(new BorderLayout());
+        }
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {return getPreferredSize();}
+        @Override
+        public int getScrollableUnitIncrement(Rectangle r,int orientasi,int arah) {return 16;}
+        @Override
+        public int getScrollableBlockIncrement(Rectangle r,int orientasi,int arah) {return r.height;}
+        @Override
+        public boolean getScrollableTracksViewportWidth() {return true;}
+        @Override
+        public boolean getScrollableTracksViewportHeight() {return false;}
+    }
+}

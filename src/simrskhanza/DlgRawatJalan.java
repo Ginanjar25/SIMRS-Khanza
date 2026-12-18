@@ -211,6 +211,8 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
     private double ttljmdokter=0,ttljmperawat=0,ttlkso=0,ttljasasarana=0,ttlbhp=0,ttlmenejemen=0,ttlpendapatan=0;
     private Jurnal jur=new Jurnal();
     private String jabatan = Sequel.cariIsi("select kd_jbtn from petugas where nip =?", akses.getkode());
+    /** Input ICD-10 & ICD-9-CM model E-Klaim di bawah form SOAP, bisa dibuka/tutup. */
+    private final modif.PanelIcdSoap panelIcdSoap=new modif.PanelIcdSoap("Ralan",()->akses.gettindakan_ralan());
     private Date date = new Date();
     private SimpleDateFormat tanggalFormat = new SimpleDateFormat("dd-MM-yyyy");
 
@@ -1385,7 +1387,16 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
             @Override
             public void windowDeactivated(WindowEvent e) {}
         });
-        
+
+        // Panel ICD disisipkan di bawah form SOAP (panelGlass12), tombol .: Input Data tetap paling bawah
+        PanelInput.remove(panelGlass12);
+        javax.swing.JPanel isiPanelInput=new javax.swing.JPanel(new java.awt.BorderLayout());
+        isiPanelInput.setOpaque(false);
+        isiPanelInput.add(panelGlass12,java.awt.BorderLayout.CENTER);
+        panelIcdSoap.setSaatBukaTutup(()->{isForm();PanelInput.revalidate();});
+        isiPanelInput.add(panelIcdSoap,java.awt.BorderLayout.PAGE_END);
+        PanelInput.add(isiPanelInput,java.awt.BorderLayout.CENTER);
+
         panelDiagnosa1.TabRawat.addMouseListener(new MouseListener() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -11684,13 +11695,15 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,273));
-            panelGlass12.setVisible(true);      
+            PanelInput.setPreferredSize(new Dimension(WIDTH,273+panelIcdSoap.getTinggi()));
+            panelGlass12.setVisible(true);
+            panelIcdSoap.setVisible(true);
             ChkInput.setVisible(true);
-        }else if(ChkInput.isSelected()==false){           
-            ChkInput.setVisible(false);            
+        }else if(ChkInput.isSelected()==false){
+            ChkInput.setVisible(false);
             PanelInput.setPreferredSize(new Dimension(WIDTH,20));
-            panelGlass12.setVisible(false);      
+            panelGlass12.setVisible(false);
+            panelIcdSoap.setVisible(false);
             ChkInput.setVisible(true);
         }
     }
@@ -12262,7 +12275,8 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
         }
     }
 
-    private void tampilPemeriksaan() {        
+    private void tampilPemeriksaan() {
+        panelIcdSoap.setNoRawat(TNoRw.getText());
         TAlergi.setText(Sequel.cariIsi("SELECT GROUP_CONCAT(mal.display SEPARATOR ', ') AS alergi FROM alergi aa JOIN satu_sehat_ref_allergy mal ON mal.code = aa.alergi_code WHERE aa.no_rkm_medis=?",TNoRM.getText()));
         String kodePoli = Sequel.cariIsi("SELECT rp.kd_poli from reg_periksa rp WHERE rp.no_rawat =?", TNoRw.getText());
         Valid.tabelKosong(tabModePemeriksaan);
