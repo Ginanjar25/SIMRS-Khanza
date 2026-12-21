@@ -42,6 +42,8 @@ import kepegawaian.DlgCariDokter;
  * @author perpustakaan
  */
 public final class RMPenilaianAwalMedisHemodialisa extends javax.swing.JDialog {
+    /** Input Diagnosa (ICD-10) & Prosedur (ICD-9-CM) di atas V. Edukasi (form ini tidak punya bagian Diagnosis/Asesmen), bisa dibuka/tutup. */
+    private modif.PanelIcdSoap panelIcd;
     private final DefaultTableModel tabMode;
     private Connection koneksi=koneksiDB.condb();
     private sekuel Sequel=new sekuel();
@@ -60,6 +62,7 @@ public final class RMPenilaianAwalMedisHemodialisa extends javax.swing.JDialog {
     public RMPenilaianAwalMedisHemodialisa(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        panelIcd=modif.SisipanPanelIcd.pasang(FormInput,jLabel102,"Ralan",()->akses.getpenilaian_awal_medis_ralan());
         
         tabMode=new DefaultTableModel(null,new Object[]{
             "No.Rawat","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Kode Dokter","Nama Dokter","Tanggal","Anamnesis","Hubungan","Asal Poli/Ruangan","Riwayat Alergi Obat",
@@ -3988,6 +3991,7 @@ public final class RMPenilaianAwalMedisHemodialisa extends javax.swing.JDialog {
             AntiHCV.setSelectedItem(tbObat.getValueAt(tbObat.getSelectedRow(),92).toString());
             Edukasi.setText(tbObat.getValueAt(tbObat.getSelectedRow(),93).toString());
         }
+        panelIcd.setNoRawat(TNoRw.getText());
     }
 
     private void isRawat() {
@@ -4019,6 +4023,7 @@ public final class RMPenilaianAwalMedisHemodialisa extends javax.swing.JDialog {
         } catch (Exception e) {
             System.out.println("Notif : "+e);
         }
+        panelIcd.setNoRawat(TNoRw.getText());
     }
  
     public void setNoRm(String norwt,Date tgl2,String asalruangan) {

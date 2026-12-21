@@ -11,7 +11,6 @@ import fungsi.koneksiDB;
 import fungsi.sekuel;
 import fungsi.validasi;
 import fungsi.akses;
-import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
@@ -26,7 +25,6 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.swing.JOptionPane;
 import javax.swing.JTable;
@@ -38,7 +36,6 @@ import javax.swing.text.html.HTMLEditorKit;
 import javax.swing.text.html.StyleSheet;
 import kepegawaian.DlgCariDokter;
 import modif.DlgSBARRalan;
-import modif.PanelIcdSoap;
 
 
 /**
@@ -46,6 +43,8 @@ import modif.PanelIcdSoap;
  * @author perpustakaan
  */
 public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
+    /** Input Diagnosa (ICD-10) & Prosedur (ICD-9-CM) di bawah Diagnosis/Asesmen, bisa dibuka/tutup. */
+    private modif.PanelIcdSoap panelIcd;
     private final DefaultTableModel tabMode;
     private Connection koneksi=koneksiDB.condb();
     private sekuel Sequel=new sekuel();
@@ -58,12 +57,6 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
     private String finger="";
     private String TANGGALMUNDUR="yes";
     public  DlgSBARRalan sbar=new DlgSBARRalan(null,false);
-    /** Input ICD-10 & ICD-9-CM di bawah Diagnosis/Asesmen, bisa dibuka/tutup. */
-    private final PanelIcdSoap panelIcd=new PanelIcdSoap("Ralan",()->akses.getpenilaian_awal_medis_igd());
-    private static final int POSISI_PANEL_ICD=1110;
-    /** Komponen di bawah panel ICD beserta posisi y aslinya. */
-    private final Map<Component,Integer> komponenbawah=new LinkedHashMap<>();
-    private int tinggiforminput=0;
     
     /** Creates new form DlgRujuk
      * @param parent
@@ -71,6 +64,7 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
     public RMPenilaianAwalMedisIGD(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        panelIcd=modif.SisipanPanelIcd.pasang(FormInput,jLabel103,"Ralan",()->akses.getpenilaian_awal_medis_igd());
         
         tabMode=new DefaultTableModel(null,new Object[]{
             "No.Rawat","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Kode Dokter","Nama Dokter","Tanggal","Anamnesis","Hubungan","Keluhan Utama","Riwayat Penyakit Sekarang","Riwayat Penyakit Dahulu",
@@ -266,34 +260,6 @@ public final class RMPenilaianAwalMedisIGD extends javax.swing.JDialog {
         } catch (Exception e) {
             TANGGALMUNDUR="yes";
         }
-        
-        pasangPanelIcd();
-    }
-    
-    /** Menyisipkan panel ICD di antara V. Diagnosis/Asesmen dan VI. Tatalaksana, tanpa mengubah file .form. */
-    private void pasangPanelIcd(){
-        for(Component komponen:FormInput.getComponents()){
-            if(komponen.getY()>=POSISI_PANEL_ICD){
-                komponenbawah.put(komponen,komponen.getY());
-            }
-        }
-        tinggiforminput=FormInput.getPreferredSize().height;
-        panelIcd.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(200,200,200)));
-        FormInput.add(panelIcd);
-        panelIcd.setSaatBukaTutup(()->aturPosisiPanelIcd());
-        aturPosisiPanelIcd();
-    }
-    
-    /** Menggeser bagian di bawah panel ICD sesuai tinggi panel saat dibuka/ditutup. */
-    private void aturPosisiPanelIcd(){
-        int geser=panelIcd.getTinggi()+8;
-        panelIcd.setBounds(50,POSISI_PANEL_ICD,810,panelIcd.getTinggi());
-        for(Map.Entry<Component,Integer> baris:komponenbawah.entrySet()){
-            baris.getKey().setLocation(baris.getKey().getX(),baris.getValue()+geser);
-        }
-        FormInput.setPreferredSize(new Dimension(FormInput.getPreferredSize().width,tinggiforminput+geser));
-        FormInput.revalidate();
-        FormInput.repaint();
     }
 
 

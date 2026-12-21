@@ -1375,6 +1375,9 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
                     TindakLanjut.setText(soapterakhir.getTable().getValueAt(soapterakhir.getTable().getSelectedRow(),5).toString());
                     TInstruksi.setText(soapterakhir.getTable().getValueAt(soapterakhir.getTable().getSelectedRow(),6).toString());
                     TEvaluasi.setText(soapterakhir.getTable().getValueAt(soapterakhir.getTable().getSelectedRow(),7).toString());
+                    salinTinggiBeratRiwayat();
+                    panelIcdSoap.setNoRawat(TNoRw.getText());
+                    panelIcdSoap.salinDariRiwayat(ambilRiwayat(RMCari5SOAPTerakhir.KOLOM_NO_RAWAT),soapterakhir.getStatus());
                     TEvaluasi.requestFocus();                    
                 }        
             }
@@ -11690,6 +11693,21 @@ private void BtnEditKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_B
         date = new Date();
         DTPTgl.setSelectedItem(tanggalFormat.format(date));
         setPemeriksaanFisik();
+    }
+    
+    /** Isi kolom pada baris riwayat SOAPIE yang dipilih. */
+    private String ambilRiwayat(int kolom){
+        return soapterakhir.getTable().getValueAt(soapterakhir.getTable().getSelectedRow(),kolom).toString();
+    }
+    
+    /** Mengisi TB & BB dari riwayat SOAPIE bila masih kosong. TTV lain tidak disalin karena harus diukur ulang tiap kunjungan. */
+    private void salinTinggiBeratRiwayat(){
+        if(TTinggi.getText().trim().equals("")){
+            TTinggi.setText(ambilRiwayat(RMCari5SOAPTerakhir.KOLOM_TINGGI));
+        }
+        if(TBerat.getText().trim().equals("")){
+            TBerat.setText(ambilRiwayat(RMCari5SOAPTerakhir.KOLOM_BERAT));
+        }
     }
     
     private void isForm(){

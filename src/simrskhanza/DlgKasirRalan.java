@@ -283,7 +283,7 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
             "No.Reg","Dokter Dituju","No.RM","Pasien","Jenis Bayar","Catatan",
             "Poliklinik","Kode Dokter","Penanggung Jawab","Alamat P.J.","Hubungan P.J.",
             "Biaya Reg","Status","No.Rawat","Tanggal",
-            "Jam","Status Bayar","Stts Poli","Kd PJ","Kd Poli","No.Telp Pasien", "Terbit SKDP", "Resep", "Cetak Barcode", "No SEP"}){
+            "Jam","Status Bayar","Stts Poli","Kd PJ","Kd Poli","No.Telp Pasien", "Terbit SKDP", "Resep", "Cetak Barcode", "No SEP", "Diagnosa (ICD-10)"}){
               @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
         };
         tbKasirRalan.setModel(tabModekasir);
@@ -309,7 +309,7 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
         tbKasirRalan.setPreferredScrollableViewportSize(new Dimension(800,800));
         tbKasirRalan.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 
-        for (i = 0; i < 45; i++) {
+        for (i = 0; i < 46; i++) {
             TableColumn column = tbKasirRalan.getColumnModel().getColumn(i);
             if(i==0){
                 column.setMinWidth(0);
@@ -428,8 +428,13 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
             else if(i==44){
                 column.setMinWidth(0);
                 column.setMaxWidth(0);
+            }else if(i==45){
+                column.setPreferredWidth(200);
             }
         }
+        // Diagnosa ditampilkan di sebelah kanan Pasien. Hanya urutan tampil yang berubah, indeks di tabModekasir tetap 45,
+        // jadi kolom setelah Pasien (24 ke atas) harus dibaca lewat tabModekasir, bukan tbKasirRalan.getValueAt
+        tbKasirRalan.moveColumn(45,24);
         try {
             if(koneksiDB.AKTIFKANWARNARALAN().equals("yes")){
                 tbKasirRalan.setDefaultRenderer(Object.class, new WarnaTableKasirRalan());
@@ -8007,9 +8012,9 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
                         }   
                     }
                 }
-                if (tbKasirRalan.getSelectedColumn() == 25) {
+                if (tbKasirRalan.convertColumnIndexToModel(tbKasirRalan.getSelectedColumn()) == 25) {
                     if (akses.gettindakan_ralan() == true) {
-                        DialogCatatanMedisKep.show(this, tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),25).toString());
+                        DialogCatatanMedisKep.show(this, tabModekasir.getValueAt(tbKasirRalan.getSelectedRow(),25).toString());
                     }
                 }
             }else if(evt.getClickCount()==2){
@@ -15383,7 +15388,9 @@ private void MnDataPemberianObatActionPerformed(java.awt.event.ActionEvent evt) 
                 "CASE WHEN penjab_cara_bayar2.png_jawab = 'BPJS' THEN CONCAT(CASE WHEN bridging_sep.klsrawat IS NULL OR bridging_sep.klsrawat = '' THEN CONCAT(IFNULL( CASE WHEN pasien.nip LIKE '%#%' THEN SUBSTRING_INDEX(pasien.nip, '#', -1) ELSE NULL END, ''), ' (SEP -)') " +
                 "ELSE CONCAT(' ', bridging_sep.klsrawat) END, CASE COALESCE(bridging_sep.klsnaik, '') WHEN '1' THEN ' -> VVIP' WHEN '2' THEN ' -> VIP' WHEN '8' THEN ' -> VIP/VVIP' WHEN '3' THEN ' -> Kelas 1' WHEN '4' THEN ' -> Kelas 2' ELSE '' END) ELSE '' END) END AS cara_bayar2, " +
                 "CASE WHEN antripoli1.`status` IS NULL OR antripoli1.`status` = '0' THEN 'Belum' ELSE 'Sudah' END AS cetak_barcode, pasien.jk, if(isnull(awal_medis.no_rkm_medis),'', concat(DATE_FORMAT(awal_medis.tgl_registrasi, '%d-%m-%Y'),' \n')) as tgl_awal_medis, " +
-                "if(isnull(awal_medis.no_rkm_medis),'(-)','(+)') as cek_awal_medis, if(isnull(awal_keperawatan.no_rkm_medis),'(-)','(+)') as cek_awal_keperawatan, IFNULL(bridging_sep.no_sep, '') AS no_sep " +(kasir?"":", if(ISNULL(resep_obat.no_resep),'-','Resep') AS resep_obat ")+
+                "if(isnull(awal_medis.no_rkm_medis),'(-)','(+)') as cek_awal_medis, if(isnull(awal_keperawatan.no_rkm_medis),'(-)','(+)') as cek_awal_keperawatan, IFNULL(bridging_sep.no_sep, '') AS no_sep, " +
+                "IFNULL((select group_concat(concat(diagnosa_pasien.kd_penyakit,' - ',penyakit.nm_penyakit) order by diagnosa_pasien.prioritas separator '; ') from diagnosa_pasien " +
+                "inner join penyakit on diagnosa_pasien.kd_penyakit=penyakit.kd_penyakit where diagnosa_pasien.no_rawat=reg_periksa.no_rawat and diagnosa_pasien.status='Ralan'),'') AS diagnosa " +(kasir?"":", if(ISNULL(resep_obat.no_resep),'-','Resep') AS resep_obat ")+
                 "from reg_periksa inner join dokter on reg_periksa.kd_dokter=dokter.kd_dokter inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis " +
                 "LEFT JOIN bridging_sep ON bridging_sep.no_rawat = reg_periksa.no_rawat " +
                 "LEFT JOIN bridging_surat_kontrol_bpjs skdp on skdp.no_sep = bridging_sep.no_sep " +
@@ -15450,7 +15457,7 @@ private void MnDataPemberianObatActionPerformed(java.awt.event.ActionEvent evt) 
                         rskasir.getString(1),rskasir.getString(6),rskasir.getString(7),rskasir.getString(8)+" ("+rskasir.getString("jk")+") ("+rskasir.getString("umur")+")",rskasir.getString("png_jawab")+ " " + rskasir.getString("kls")+ " "+ rskasir.getString("cara_bayar2"),rskasir.getString("tgl_awal_medis")+"M "+rskasir.getString("cek_awal_medis")+ " \nP "+rskasir.getString("cek_awal_keperawatan"),
                         rskasir.getString(9),rskasir.getString(5),rskasir.getString(10),rskasir.getString(11),rskasir.getString(12),Valid.SetAngka(rskasir.getDouble(13)),
                         rskasir.getString(14),rskasir.getString("no_rawat"),rskasir.getString("tgl_registrasi"), rskasir.getString("jam_reg"),rskasir.getString("status_bayar"),rskasir.getString("status_poli"),
-                        rskasir.getString("kd_pj"),rskasir.getString("kd_poli"),rskasir.getString("no_tlp"), rskasir.getString("skdp"), (kasir?"":rskasir.getString("resep_obat")), rskasir.getString("cetak_barcode"), rskasir.getString("no_sep")
+                        rskasir.getString("kd_pj"),rskasir.getString("kd_poli"),rskasir.getString("no_tlp"), rskasir.getString("skdp"), (kasir?"":rskasir.getString("resep_obat")), rskasir.getString("cetak_barcode"), rskasir.getString("no_sep"),rskasir.getString("diagnosa")
                     });
                 }                
             } catch(Exception e){
@@ -15546,7 +15553,7 @@ private void MnDataPemberianObatActionPerformed(java.awt.event.ActionEvent evt) 
             Tanggal.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),12).toString());
             Jam.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),13).toString());
             TNoRwCari.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),11).toString());
-            TNoSEPCari.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),44).toString());
+            TNoSEPCari.setText(tabModekasir.getValueAt(tbKasirRalan.getSelectedRow(),44).toString());
             TNoReg.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),14).toString());
             TNoRMCari.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),2).toString());
             TPasienCari.setText(tbKasirRalan.getValueAt(tbKasirRalan.getSelectedRow(),3).toString());

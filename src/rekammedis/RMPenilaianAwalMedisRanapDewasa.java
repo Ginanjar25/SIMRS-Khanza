@@ -42,6 +42,8 @@ import kepegawaian.DlgCariDokter;
  * @author perpustakaan
  */
 public final class RMPenilaianAwalMedisRanapDewasa extends javax.swing.JDialog {
+    /** Input Diagnosa (ICD-10) & Prosedur (ICD-9-CM) di bawah Diagnosis/Asesmen, bisa dibuka/tutup. */
+    private modif.PanelIcdSoap panelIcd;
     private final DefaultTableModel tabMode;
     private Connection koneksi=koneksiDB.condb();
     private sekuel Sequel=new sekuel();
@@ -59,6 +61,7 @@ public final class RMPenilaianAwalMedisRanapDewasa extends javax.swing.JDialog {
     public RMPenilaianAwalMedisRanapDewasa(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        panelIcd=modif.SisipanPanelIcd.pasang(FormInput,jLabel103,"Ranap",()->akses.getpenilaian_awal_medis_ranap());
         
         tabMode=new DefaultTableModel(null,new Object[]{
             "No.Rawat","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Kode Dokter","Nama Dokter","Tanggal","Anamnesis","Hubungan","Keluhan Utama","Riwayat Penyakit Sekarang","Riwayat Penyakit Dahulu",
@@ -2711,6 +2714,7 @@ public final class RMPenilaianAwalMedisRanapDewasa extends javax.swing.JDialog {
             Valid.SetTgl2(TglAsuhan,tbObat.getValueAt(tbObat.getSelectedRow(),7).toString());
             AlasanPenunjang.setText(tbObat.getValueAt(tbObat.getSelectedRow(),45).toString());
         }
+        panelIcd.setNoRawat(TNoRw.getText());
     }
 
     private void isRawat() {
@@ -2742,6 +2746,7 @@ public final class RMPenilaianAwalMedisRanapDewasa extends javax.swing.JDialog {
         } catch (Exception e) {
             System.out.println("Notif : "+e);
         }
+        panelIcd.setNoRawat(TNoRw.getText());
     }
  
     public void setNoRm(String norwt,Date tgl2) {

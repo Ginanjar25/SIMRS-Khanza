@@ -116,6 +116,39 @@ public class PanelIcdSoap extends JPanel {
         perbaruiBilah();
     }
 
+    /**
+     * Menyalin kode ICD dari kunjungan sebelumnya ke no rawat yang sedang tampil. Kode yang sudah ada dilewati,
+     * dan user dimintai konfirmasi karena kode langsung tersimpan.
+     * @param norawatasal no rawat kunjungan yang disalin
+     * @param statusasal  status rawat kunjungan yang disalin, "Ralan" atau "Ranap"
+     */
+    public void salinDariRiwayat(String norawatasal,String statusasal){
+        if(norawat.equals("")||norawat.equals(norawatasal)||!bolehUbah()){
+            return;
+        }
+        List<String[]> diagnosabaru=bagianDiagnosa.kodeBelumAda(norawatasal,statusasal);
+        List<String[]> prosedurbaru=bagianProsedur.kodeBelumAda(norawatasal,statusasal);
+        if(diagnosabaru.isEmpty()&&prosedurbaru.isEmpty()){
+            return;
+        }
+        StringBuilder pesan=new StringBuilder("Tambahkan juga ICD dari riwayat tersebut ke kunjungan ini ?\n");
+        for(String[] baris:diagnosabaru){
+            pesan.append("\nDiagnosa : ").append(baris[0]).append(" - ").append(baris[1]);
+        }
+        for(String[] baris:prosedurbaru){
+            pesan.append("\nProsedur : ").append(baris[0]).append(" - ").append(baris[1]);
+        }
+        if(JOptionPane.showConfirmDialog(this,pesan.toString(),"Konfirmasi",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION){
+            for(String[] baris:diagnosabaru){
+                bagianDiagnosa.simpanKode(baris[0]);
+            }
+            for(String[] baris:prosedurbaru){
+                bagianProsedur.simpanKode(baris[0]);
+            }
+            tampil();
+        }
+    }
+
     /** Tinggi panel sesuai status buka/tutup, dipakai form induk untuk mengatur ukuran. */
     public int getTinggi(){
         return terbuka?TINGGI_BILAH+TINGGI_ISI:TINGGI_BILAH;
@@ -367,6 +400,11 @@ public class PanelIcdSoap extends JPanel {
                     return;
                 }
             }
+            simpanKode(kode);
+            tampil();
+        }
+
+        private void simpanKode(String kode){
             String prioritas=Sequel.cariIsi("select ifnull(max("+tabel+".prioritas)+1,1) from "+tabel+" where "+tabel+".no_rawat=? and "+tabel+".status='"+status+"'",norawat);
             if(diagnosa){
                 String statuspenyakit=Sequel.cariInteger(
@@ -380,7 +418,23 @@ public class PanelIcdSoap extends JPanel {
                     norawat,kode,status,prioritas
                 });
             }
-            tampil();
+        }
+
+        /** Kode pada kunjungan lain yang belum ada di daftar yang sedang tampil. */
+        private List<String[]> kodeBelumAda(String norawatasal,String statusasal){
+            List<String[]> hasil=new ArrayList<>();
+            for(String[] baris:ambilKode(norawatasal,statusasal)){
+                boolean ada=false;
+                for(String[] tampil:isi){
+                    if(tampil[0].equals(baris[0])){
+                        ada=true;
+                    }
+                }
+                if(!ada){
+                    hasil.add(baris);
+                }
+            }
+            return hasil;
         }
 
         private void hapus(String kode,String nama){
@@ -425,42 +479,48 @@ public class PanelIcdSoap extends JPanel {
             panelcari.setVisible(bolehUbah());
             isi.clear();
             if(!norawat.equals("")){
-                PreparedStatement ps=null;
-                ResultSet rs=null;
-                try {
-                    if(diagnosa){
-                        ps=koneksi.prepareStatement(
-                            "select diagnosa_pasien.kd_penyakit,penyakit.nm_penyakit from diagnosa_pasien inner join penyakit on diagnosa_pasien.kd_penyakit=penyakit.kd_penyakit "+
-                            "where diagnosa_pasien.no_rawat=? and diagnosa_pasien.status=? order by diagnosa_pasien.prioritas");
-                    }else{
-                        ps=koneksi.prepareStatement(
-                            "select prosedur_pasien.kode,icd9.deskripsi_panjang from prosedur_pasien inner join icd9 on prosedur_pasien.kode=icd9.kode "+
-                            "where prosedur_pasien.no_rawat=? and prosedur_pasien.status=? order by prosedur_pasien.prioritas");
-                    }
-                    ps.setString(1,norawat);
-                    ps.setString(2,status);
-                    rs=ps.executeQuery();
-                    while(rs.next()){
-                        isi.add(new String[]{rs.getString(1),rs.getString(2)});
-                    }
-                } catch (Exception e) {
-                    System.out.println("Notifikasi : "+e);
-                } finally{
-                    try {
-                        if(rs!=null){
-                            rs.close();
-                        }
-                        if(ps!=null){
-                            ps.close();
-                        }
-                    } catch (Exception e) {
-                    }
-                }
+                isi.addAll(ambilKode(norawat,status));
             }
             tampilDaftar();
             perbaruiBilah();
         }
 
+        /** Mengambil {kode,nama} milik satu no rawat, urut prioritas. */
+        private List<String[]> ambilKode(String norawatdicari,String statusdicari){
+            List<String[]> hasil=new ArrayList<>();
+            PreparedStatement ps=null;
+            ResultSet rs=null;
+            try {
+                if(diagnosa){
+                    ps=koneksi.prepareStatement(
+                        "select diagnosa_pasien.kd_penyakit,penyakit.nm_penyakit from diagnosa_pasien inner join penyakit on diagnosa_pasien.kd_penyakit=penyakit.kd_penyakit "+
+                        "where diagnosa_pasien.no_rawat=? and diagnosa_pasien.status=? order by diagnosa_pasien.prioritas");
+                }else{
+                    ps=koneksi.prepareStatement(
+                        "select prosedur_pasien.kode,icd9.deskripsi_panjang from prosedur_pasien inner join icd9 on prosedur_pasien.kode=icd9.kode "+
+                        "where prosedur_pasien.no_rawat=? and prosedur_pasien.status=? order by prosedur_pasien.prioritas");
+                }
+                ps.setString(1,norawatdicari);
+                ps.setString(2,statusdicari);
+                rs=ps.executeQuery();
+                while(rs.next()){
+                    hasil.add(new String[]{rs.getString(1),rs.getString(2)});
+                }
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            } finally{
+                try {
+                    if(rs!=null){
+                        rs.close();
+                    }
+                    if(ps!=null){
+                        ps.close();
+                    }
+                } catch (Exception e) {
+                }
+            }
+            return hasil;
+        }
 
         /** Menyusun daftar: Primary paling atas, Secondary di bawahnya sedikit menjorok. */
         private void tampilDaftar(){

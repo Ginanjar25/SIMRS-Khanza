@@ -31,12 +31,15 @@ import javax.swing.table.TableColumn;
  * @author dosen
  */
 public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
+    /** Indeks kolom TTV, ICD dan no.rawat; ditaruh setelah kolom lama karena form lain membaca kolom 0-9. */
+    public static final int KOLOM_SUHU=10,KOLOM_TENSI=11,KOLOM_NADI=12,KOLOM_RESPIRASI=13,KOLOM_TINGGI=14,KOLOM_BERAT=15,
+            KOLOM_SPO2=16,KOLOM_GCS=17,KOLOM_KESADARAN=18,KOLOM_LINGKAR_PERUT=19,KOLOM_DIAGNOSA=20,KOLOM_PROSEDUR=21,KOLOM_NO_RAWAT=22;
     private final DefaultTableModel tabMode;
     private validasi Valid=new validasi();
     private Connection koneksi=koneksiDB.condb();
     private PreparedStatement ps;
     private ResultSet rs;
-    private String norm="",nip="",no_rawat="";
+    private String norm="",nip="",no_rawat="",statusdata="Ralan";
     private sekuel Sequel=new sekuel();
     private int z=0;
     /** Creates new form DlgPenyakit
@@ -48,7 +51,8 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
         this.setLocation(10,2);
         setSize(656,250);
 
-        Object[] row={"Tanggal","Jam","Subjek","Objek","Asesmen","Plan","Instruksi","Evaluasi","Dokter", "Poliklinik"};
+        Object[] row={"Tanggal","Jam","Subjek","Objek","Asesmen","Plan","Instruksi","Evaluasi","Dokter", "Poliklinik",
+            "Suhu","Tensi","Nadi","RR","TB","BB","SpO2","GCS","Kesadaran","L.P.","Diagnosa (ICD-10)","Prosedur (ICD-9-CM)","No.Rawat"};
         tabMode=new DefaultTableModel(null,row){
               @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
         };
@@ -56,7 +60,7 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
         //tbPenyakit.setDefaultRenderer(Object.class, new WarnaTable(panelJudul.getBackground(),tbPenyakit.getBackground()));
         tbKamar.setPreferredScrollableViewportSize(new Dimension(500,500));
         tbKamar.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
-        for (z= 0; z < 10; z++) {
+        for (z= 0; z < tabMode.getColumnCount(); z++) {
             TableColumn column = tbKamar.getColumnModel().getColumn(z);
             if(z==0){
                 column.setPreferredWidth(65);
@@ -78,6 +82,14 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
                 column.setPreferredWidth(220);
             }else if(z==9){
                 column.setPreferredWidth(220);
+            }else if(z==KOLOM_KESADARAN){
+                column.setPreferredWidth(90);
+            }else if(z==KOLOM_DIAGNOSA||z==KOLOM_PROSEDUR){
+                column.setPreferredWidth(220);
+            }else if(z==KOLOM_NO_RAWAT){
+                column.setPreferredWidth(110);
+            }else{
+                column.setPreferredWidth(50);
             }
         }
         tbKamar.setDefaultRenderer(Object.class, new WarnaTable4());
@@ -363,14 +375,30 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
     private widget.Table tbKamar;
     // End of variables declaration//GEN-END:variables
 
+    /** Potongan select kolom TTV, ICD dan no.rawat, urutannya sama dengan konstanta KOLOM_SUHU s/d KOLOM_NO_RAWAT. */
+    private String kolomTtvIcd(String tabel,String kolomlingkarperut,String status){
+        return "ifnull("+tabel+".suhu_tubuh,''),ifnull("+tabel+".tensi,''),ifnull("+tabel+".nadi,''),ifnull("+tabel+".respirasi,''),"+
+                "ifnull("+tabel+".tinggi,''),ifnull("+tabel+".berat,''),ifnull("+tabel+".spo2,''),ifnull("+tabel+".gcs,''),"+
+                "ifnull("+tabel+".kesadaran,''),"+kolomlingkarperut+","+
+                "ifnull((select group_concat(concat(diagnosa_pasien.kd_penyakit,' - ',penyakit.nm_penyakit) order by diagnosa_pasien.prioritas separator '\\n') "+
+                "from diagnosa_pasien inner join penyakit on diagnosa_pasien.kd_penyakit=penyakit.kd_penyakit "+
+                "where diagnosa_pasien.no_rawat="+tabel+".no_rawat and diagnosa_pasien.status='"+status+"'),''),"+
+                "ifnull((select group_concat(concat(prosedur_pasien.kode,' - ',icd9.deskripsi_panjang) order by prosedur_pasien.prioritas separator '\\n') "+
+                "from prosedur_pasien inner join icd9 on prosedur_pasien.kode=icd9.kode "+
+                "where prosedur_pasien.no_rawat="+tabel+".no_rawat and prosedur_pasien.status='"+status+"'),''),"+
+                tabel+".no_rawat ";
+    }
+
     private void tampil() {
         Valid.tabelKosong(tabMode);
+        statusdata=Status.getSelectedItem().toString();
         if(Status.getSelectedIndex()==0){
             String kodePoli = Sequel.cariIsi("SELECT rp.kd_poli from reg_periksa rp WHERE rp.no_rawat =?", no_rawat);
             try{
                 ps=koneksi.prepareStatement(
                         "select pemeriksaan_ralan.tgl_perawatan,pemeriksaan_ralan.jam_rawat,pemeriksaan_ralan.keluhan,pemeriksaan_ralan.pemeriksaan,\n" +
-                        "pemeriksaan_ralan.penilaian,pemeriksaan_ralan.rtl,pemeriksaan_ralan.instruksi,pemeriksaan_ralan.evaluasi, dokter.nm_dokter, poliklinik.nm_poli\n" +
+                        "pemeriksaan_ralan.penilaian,pemeriksaan_ralan.rtl,pemeriksaan_ralan.instruksi,pemeriksaan_ralan.evaluasi, dokter.nm_dokter, poliklinik.nm_poli,"+
+                        kolomTtvIcd("pemeriksaan_ralan","ifnull(pemeriksaan_ralan.lingkar_perut,'')","Ralan")+
                         "from pemeriksaan_ralan inner join reg_periksa on pemeriksaan_ralan.no_rawat=reg_periksa.no_rawat \n" +
                         "INNER JOIN dokter ON dokter.kd_dokter = reg_periksa.kd_dokter inner join poliklinik ON reg_periksa.kd_poli = poliklinik.kd_poli where "+
                         "reg_periksa.no_rkm_medis=? and reg_periksa.kd_poli=? and "+
@@ -388,7 +416,9 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
                         tabMode.addRow(new String[] {
                             rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),
                             rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),
-                            rs.getString(9),rs.getString(10)
+                            rs.getString(9),rs.getString(10),
+                            rs.getString(11),rs.getString(12),rs.getString(13),rs.getString(14),rs.getString(15),rs.getString(16),
+                            rs.getString(17),rs.getString(18),rs.getString(19),rs.getString(20),rs.getString(21),rs.getString(22),rs.getString(23)
                         });
                     }
                 }catch(Exception ex){
@@ -408,7 +438,8 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
             try{
                 ps=koneksi.prepareStatement(
                         "select pemeriksaan_ranap.tgl_perawatan,pemeriksaan_ranap.jam_rawat,pemeriksaan_ranap.keluhan,pemeriksaan_ranap.pemeriksaan,"+
-                        "pemeriksaan_ranap.penilaian,pemeriksaan_ranap.rtl,pemeriksaan_ranap.instruksi,pemeriksaan_ranap.evaluasi, pegawai.nama "+
+                        "pemeriksaan_ranap.penilaian,pemeriksaan_ranap.rtl,pemeriksaan_ranap.instruksi,pemeriksaan_ranap.evaluasi, pegawai.nama,"+
+                        kolomTtvIcd("pemeriksaan_ranap","''","Ranap")+
                         "from pemeriksaan_ranap inner join reg_periksa on pemeriksaan_ranap.no_rawat=reg_periksa.no_rawat "+
                         "inner join pegawai on pegawai.nik = pemeriksaan_ranap.nip where "+
                         "reg_periksa.no_rkm_medis=? and pemeriksaan_ranap.nip=? and "+
@@ -425,7 +456,9 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
                     while(rs.next()){
                         tabMode.addRow(new String[] {
                             rs.getString(1),rs.getString(2),rs.getString(3),rs.getString(4),
-                            rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8), rs.getString(9),"Rawat Inap"
+                            rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8), rs.getString(9),"Rawat Inap",
+                            rs.getString(10),rs.getString(11),rs.getString(12),rs.getString(13),rs.getString(14),rs.getString(15),
+                            rs.getString(16),rs.getString(17),rs.getString(18),rs.getString(19),rs.getString(20),rs.getString(21),rs.getString(22)
                         });
                     }
                 }catch(Exception ex){
@@ -459,6 +492,11 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
         this.no_rawat = no_rawat; // pastikan ada field ini
         Status.setSelectedItem(status);
         tampil();
+    }
+
+    /** Status rawat ("Ralan"/"Ranap") dari data yang sedang tampil di tabel. */
+    public String getStatus(){
+        return statusdata;
     }
 
     public JTable getTable(){
