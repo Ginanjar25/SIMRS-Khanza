@@ -70,9 +70,10 @@ public final class DlgPeriksaLaboratorium extends javax.swing.JDialog {
     private double[] total,bagian_rs,bhp,tarif_perujuk,tarif_tindakan_dokter,tarif_tindakan_petugas,kso,menejemen,
             biaya_item2,bagian_rs2,bhp2,bagian_perujuk2,bagian_dokter2,bagian_laborat2,kso2,menejemen2;
     private int jml=0,i=0,index=0,jml2=0,i2=0,index2=0,jmlparsial=0;
-    private String aktifkanparsial="no",noorder="",kelas="",kamar,namakamar,cara_bayar_lab="Yes",kelas_lab="Yes",pilihan="",status="",diagnosa="",
+    private String aktifkanparsial="no",noorder="",noorderOtomatis="",kelas="",kamar,namakamar,cara_bayar_lab="Yes",kelas_lab="Yes",pilihan="",status="",diagnosa="",
             hasil="",satuan="",nn="",keterangan="";
     private double ttl=0,item=0;
+    private java.time.LocalDateTime waktuMinta;
     private boolean sukses=false;
     private double ttljmdokter=0,ttljmpetugas=0,ttlkso=0,ttlpendapatan=0,ttlbhp=0,ttljasasarana=0,ttljmperujuk=0,ttlmenejemen=0;
     private String Suspen_Piutang_Laborat_Ranap="",Laborat_Ranap="",Beban_Jasa_Medik_Dokter_Laborat_Ranap="",Utang_Jasa_Medik_Dokter_Laborat_Ranap="",
@@ -3090,8 +3091,11 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             ttljmdokter=0;ttljmpetugas=0;ttlkso=0;ttlpendapatan=0;ttlbhp=0;ttljasasarana=0;ttljmperujuk=0;ttlmenejemen=0;
             Sequel.AutoComitFalse();
             sukses=true;
-            if (noorder.equals("")) {
+            //nomor yang dibuat otomatis pada simpan sebelumnya tidak boleh dipakai ulang
+            if (noorder.equals("")||noorder.equals(noorderOtomatis)) {
+                noorder="";
                 cekPermintaanLab();
+                noorderOtomatis=noorder;
             }
             for(i=0;i<tbTarif.getRowCount();i++){ 
                 if(tbTarif.getValueAt(i,0).toString().equals("true")){
@@ -3281,46 +3285,59 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     }
     
     private void autoNomor() {
-        Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(permintaan_lab.noorder,4),signed)),0) from permintaan_lab where permintaan_lab.tgl_permintaan='"+Valid.SetTgl(Tanggal.getSelectedItem()+"")+"' ","PK"+Valid.SetTgl(Tanggal.getSelectedItem()+"").replaceAll("-",""),4,TNoPermintaan);        
+        Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(permintaan_lab.noorder,4),signed)),0) from permintaan_lab where permintaan_lab.tgl_permintaan='"+waktuMinta.toLocalDate().toString()+"' ","PK"+waktuMinta.toLocalDate().toString().replaceAll("-",""),4,TNoPermintaan);        
     }
     
+    /** Pakai permintaan yang belum ada hasil jika isinya sama persis, selain itu buat baru */
     private void cekPermintaanLab() {
-        String detail_permintaan_lab = Sequel.cariIsi("SELECT GROUP_CONCAT(ppr.kd_jenis_prw ORDER BY ppr.kd_jenis_prw) AS detail_permintaan FROM permintaan_lab pr JOIN permintaan_pemeriksaan_lab ppr ON ppr.noorder = pr.noorder WHERE pr.tgl_hasil = '0000-00-00' and pr.jam_hasil = '00:00:00' and pr.no_rawat = '" + TNoRw.getText() + "'");
-        
-        if (detail_permintaan_lab == null || detail_permintaan_lab.equals("")) {
-            //belum ada permintaan
+        java.util.ArrayList<String> listTindakan = new java.util.ArrayList<>();
+        for (i = 0; i < tbTarif.getRowCount(); i++) {
+            if (tbTarif.getValueAt(i, 0).toString().equals("true")) {
+                listTindakan.add(tbTarif.getValueAt(i, 1).toString());
+            }
+        }
+        java.util.Collections.sort(listTindakan);
+        noorder=Sequel.cariIsi("SELECT pr.noorder FROM permintaan_lab pr JOIN permintaan_pemeriksaan_lab ppr ON ppr.noorder = pr.noorder WHERE pr.tgl_hasil = '0000-00-00' and pr.jam_hasil = '00:00:00' and pr.no_rawat = '" + TNoRw.getText() + "' GROUP BY pr.noorder HAVING GROUP_CONCAT(ppr.kd_jenis_prw ORDER BY ppr.kd_jenis_prw) = '" + String.join(",", listTindakan) + "' ORDER BY pr.noorder LIMIT 1");
+        if (noorder.equals("")) {
+            //jam permintaan otomatis diacak 3 s.d. 7 menit sebelum jam periksa (bisa mundur ke hari sebelumnya)
+            waktuMinta=java.time.LocalDateTime.parse(Valid.SetTgl(Tanggal.getSelectedItem()+"")+"T"+CmbJam.getSelectedItem()+":"+CmbMenit.getSelectedItem()+":"+CmbDetik.getSelectedItem())
+                    .minusSeconds(java.util.concurrent.ThreadLocalRandom.current().nextInt(180,421));
             autoNomor();
             simpanPermintaanLaborat();
             noorder = TNoPermintaan.getText();
-        } else {
-            //cek isi permintaan deengan pemeriksaan
-            java.util.ArrayList<String> listTindakan = new java.util.ArrayList<>();
-            for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
-                if (tbTarif.getValueAt(i, 0).toString().equals("true")) {
-                    listTindakan.add(tbTarif.getValueAt(i, 1).toString());
-                }
-            }
-            java.util.Collections.sort(listTindakan);
-            String detail_tindakan_lab = String.join(",", listTindakan);
-            if (!detail_permintaan_lab.equals(detail_tindakan_lab)) {
-                autoNomor();
-                simpanPermintaanLaborat();
-                noorder = TNoPermintaan.getText();
-            }else{
-                noorder=Sequel.cariIsi("SELECT pr.noorder FROM permintaan_lab pr where pr.tgl_hasil = '0000-00-00' and pr.jam_hasil = '00:00:00' and pr.no_rawat = '" + TNoRw.getText() + "'");
-            }
         }
     }
     
     private void simpanPermintaanLaborat() {
         ChkJln.setSelected(false);
         try {
-            koneksi.setAutoCommit(false);
             sukses = true;
-            if (jml > 0) {
+            if (Sequel.menyimpantf2("permintaan_lab", "?,?,?,?,?,?,?,?,?,?,?,?", "No.Permintaan", 12, new String[]{
+                TNoPermintaan.getText(), TNoRw.getText(), waktuMinta.toLocalDate().toString(),
+                waktuMinta.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")),
+                "0000-00-00", "00:00:00", "0000-00-00", "00:00:00", KodePerujuk.getText(), status.replaceAll("R", "r"),
+                "-", "-"
+            }) == true) {
+                for (i = 0; i < tbTarif.getRowCount(); i++) {
+                    if (tbTarif.getValueAt(i, 0).toString().equals("true")) {
+                        Sequel.menyimpan2("permintaan_pemeriksaan_lab", "?,?,?", "pemeriksaan lab", 3, new String[]{
+                            TNoPermintaan.getText(), tbTarif.getValueAt(i, 1).toString(), "Belum"
+                        });
+                    }
+                }
+
+                for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
+                    if ((!tbPemeriksaan.getValueAt(i, 6).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
+                        Sequel.menyimpan2("permintaan_detail_permintaan_lab", "?,?,?,?", "detail pemeriksaan lab", 4, new String[]{
+                            TNoPermintaan.getText(), tbPemeriksaan.getValueAt(i, 15).toString(), tbPemeriksaan.getValueAt(i, 6).toString(), "Belum"
+                        });
+                    }
+                }
+            } else {
+                autoNomor();
                 if (Sequel.menyimpantf2("permintaan_lab", "?,?,?,?,?,?,?,?,?,?,?,?", "No.Permintaan", 12, new String[]{
-                    TNoPermintaan.getText(), TNoRw.getText(), Valid.SetTgl(Tanggal.getSelectedItem() + ""),
-                    CmbJam.getSelectedItem() + ":" + CmbMenit.getSelectedItem() + ":" + CmbDetik.getSelectedItem(),
+                    TNoPermintaan.getText(), TNoRw.getText(), waktuMinta.toLocalDate().toString(),
+                    waktuMinta.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")),
                     "0000-00-00", "00:00:00", "0000-00-00", "00:00:00", KodePerujuk.getText(), status.replaceAll("R", "r"),
                     "-", "-"
                 }) == true) {
@@ -3333,7 +3350,7 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     }
 
                     for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
-                        if ((!tbPemeriksaan.getValueAt(i, 4).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
+                        if ((!tbPemeriksaan.getValueAt(i, 6).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
                             Sequel.menyimpan2("permintaan_detail_permintaan_lab", "?,?,?,?", "detail pemeriksaan lab", 4, new String[]{
                                 TNoPermintaan.getText(), tbPemeriksaan.getValueAt(i, 15).toString(), tbPemeriksaan.getValueAt(i, 6).toString(), "Belum"
                             });
@@ -3342,8 +3359,8 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 } else {
                     autoNomor();
                     if (Sequel.menyimpantf2("permintaan_lab", "?,?,?,?,?,?,?,?,?,?,?,?", "No.Permintaan", 12, new String[]{
-                        TNoPermintaan.getText(), TNoRw.getText(), Valid.SetTgl(Tanggal.getSelectedItem() + ""),
-                        CmbJam.getSelectedItem() + ":" + CmbMenit.getSelectedItem() + ":" + CmbDetik.getSelectedItem(),
+                        TNoPermintaan.getText(), TNoRw.getText(), waktuMinta.toLocalDate().toString(),
+                        waktuMinta.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")),
                         "0000-00-00", "00:00:00", "0000-00-00", "00:00:00", KodePerujuk.getText(), status.replaceAll("R", "r"),
                         "-", "-"
                     }) == true) {
@@ -3356,7 +3373,7 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         }
 
                         for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
-                            if ((!tbPemeriksaan.getValueAt(i, 4).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
+                            if ((!tbPemeriksaan.getValueAt(i, 6).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
                                 Sequel.menyimpan2("permintaan_detail_permintaan_lab", "?,?,?,?", "detail pemeriksaan lab", 4, new String[]{
                                     TNoPermintaan.getText(), tbPemeriksaan.getValueAt(i, 15).toString(), tbPemeriksaan.getValueAt(i, 6).toString(), "Belum"
                                 });
@@ -3365,8 +3382,8 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     } else {
                         autoNomor();
                         if (Sequel.menyimpantf2("permintaan_lab", "?,?,?,?,?,?,?,?,?,?,?,?", "No.Permintaan", 12, new String[]{
-                            TNoPermintaan.getText(), TNoRw.getText(), Valid.SetTgl(Tanggal.getSelectedItem() + ""),
-                            CmbJam.getSelectedItem() + ":" + CmbMenit.getSelectedItem() + ":" + CmbDetik.getSelectedItem(),
+                            TNoPermintaan.getText(), TNoRw.getText(), waktuMinta.toLocalDate().toString(),
+                            waktuMinta.toLocalTime().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")),
                             "0000-00-00", "00:00:00", "0000-00-00", "00:00:00", KodePerujuk.getText(), status.replaceAll("R", "r"),
                             "-", "-"
                         }) == true) {
@@ -3379,43 +3396,18 @@ private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                             }
 
                             for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
-                                if ((!tbPemeriksaan.getValueAt(i, 4).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
+                                if ((!tbPemeriksaan.getValueAt(i, 6).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
                                     Sequel.menyimpan2("permintaan_detail_permintaan_lab", "?,?,?,?", "detail pemeriksaan lab", 4, new String[]{
                                         TNoPermintaan.getText(), tbPemeriksaan.getValueAt(i, 15).toString(), tbPemeriksaan.getValueAt(i, 6).toString(), "Belum"
                                     });
                                 }
                             }
                         } else {
-                            autoNomor();
-                            if (Sequel.menyimpantf2("permintaan_lab", "?,?,?,?,?,?,?,?,?,?,?,?", "No.Permintaan", 12, new String[]{
-                                TNoPermintaan.getText(), TNoRw.getText(), Valid.SetTgl(Tanggal.getSelectedItem() + ""),
-                                CmbJam.getSelectedItem() + ":" + CmbMenit.getSelectedItem() + ":" + CmbDetik.getSelectedItem(),
-                                "0000-00-00", "00:00:00", "0000-00-00", "00:00:00", KodePerujuk.getText(), status.replaceAll("R", "r"),
-                                "-", "-"
-                            }) == true) {
-                                for (i = 0; i < tbTarif.getRowCount(); i++) {
-                                    if (tbTarif.getValueAt(i, 0).toString().equals("true")) {
-                                        Sequel.menyimpan2("permintaan_pemeriksaan_lab", "?,?,?", "pemeriksaan lab", 3, new String[]{
-                                            TNoPermintaan.getText(), tbTarif.getValueAt(i, 1).toString(), "Belum"
-                                        });
-                                    }
-                                }
-
-                                for (i = 0; i < tbPemeriksaan.getRowCount(); i++) {
-                                    if ((!tbPemeriksaan.getValueAt(i, 4).toString().equals("")) && tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
-                                        Sequel.menyimpan2("permintaan_detail_permintaan_lab", "?,?,?,?", "detail pemeriksaan lab", 4, new String[]{
-                                            TNoPermintaan.getText(), tbPemeriksaan.getValueAt(i, 15).toString(), tbPemeriksaan.getValueAt(i, 6).toString(), "Belum"
-                                        });
-                                    }
-                                }
-                            } else {
-                                sukses = false;
-                            }
+                            sukses = false;
                         }
                     }
                 }
             }
-            koneksi.setAutoCommit(true);
         } catch (Exception e) {
             System.out.println(e);
         }

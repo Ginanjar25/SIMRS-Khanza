@@ -2242,8 +2242,10 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             Sequel.AutoComitFalse();
             sukses=true;
             boolean isTindakanRad = false;
+            boolean adaDipilih = false;
             for (int i = 0; i < tbPemeriksaan.getRowCount(); i++) {
                 if (tbPemeriksaan.getValueAt(i, 0).toString().equals("true")) {
+                    adaDipilih = true;
                     String kode = tbPemeriksaan.getValueAt(i, 2).toString();
                     if (kode.length() >= 2 && kode.substring(0, 2).equals("XR")) {
                         isTindakanRad = true;
@@ -2251,11 +2253,10 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
                     }
                 }
             }
-            if (isTindakanRad) {
-                if (noorder.equals("")) {
-                    cekPermintaanRad();
-                }
-            }                        
+            //permintaan otomatis untuk semua pemeriksaan, barcode (isTindakanRad) hanya untuk awalan XR
+            if (adaDipilih && noorder.equals("")) {
+                cekPermintaanRad();
+            }
             for(i=0;i<tbPemeriksaan.getRowCount();i++){ 
                 if(tbPemeriksaan.getValueAt(i,0).toString().equals("true")){
                     proyeksi="";

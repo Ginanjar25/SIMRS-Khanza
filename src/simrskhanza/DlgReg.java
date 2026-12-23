@@ -254,6 +254,9 @@ public final class DlgReg extends javax.swing.JDialog {
     public  DlgPasien pasien=new DlgPasien(null,false);
     public  DlgCariDokter dokter=new DlgCariDokter(null,false);
     public  DlgCariDokter2 dokter2=new DlgCariDokter2(null,false);
+    private final modif.DokterUnit dokterUnit=new modif.DokterUnit();
+    private final modif.IndikatorIHS indikatorIHS=new modif.IndikatorIHS();
+    private final modif.EncounterTPP encounterTPP=new modif.EncounterTPP();
     private DlgCariPoli poli=new DlgCariPoli(null,false);
     private DlgCariPoli2 poli2=new DlgCariPoli2(null,false);
     public  DlgRujukMasuk rujukmasuk=new DlgRujukMasuk(null,false);
@@ -756,6 +759,10 @@ public final class DlgReg extends javax.swing.JDialog {
             public void windowDeactivated(WindowEvent e) {}
         });
         
+        dokterUnit.pasangKunci(kdpoli,KdDokter,TDokter,BtnDokter);
+        indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,192,button3,MnSEP);
+        new modif.TombolOtorisasiEncounter().pasang(panelGlass6);
+
         poli.addWindowListener(new WindowListener() {
             @Override
             public void windowOpened(WindowEvent e) {}
@@ -779,6 +786,7 @@ public final class DlgReg extends javax.swing.JDialog {
                                     TBiaya.setText(poli.getTable().getValueAt(poli.getTable().getSelectedRow(),2).toString());
                                     break;
                             }
+                            dokterUnit.isi(kdpoli.getText(),KdDokter,TDokter);
                             isNumber();                            
                             kdpoli.requestFocus();
                         }else if(pilihan==2){
@@ -822,6 +830,7 @@ public final class DlgReg extends javax.swing.JDialog {
                                     TBiaya.setText(poli2.getTable().getValueAt(poli2.getTable().getSelectedRow(),2).toString());
                                     break;
                             }
+                            dokterUnit.isi(kdpoli.getText(),KdDokter,TDokter);
                             isNumber();                            
                             kdpoli.requestFocus();
                         }else if(pilihan==2){
@@ -7400,6 +7409,12 @@ public final class DlgReg extends javax.swing.JDialog {
             Valid.textKosong(TNoRw,"No.Rawat");
         }else if(TDokter.getText().trim().equals("")){
             Valid.textKosong(KdDokter,"dokter");
+        }else if(KdDokter.getText().trim().equals("-")){
+            JOptionPane.showMessageDialog(null,"Dokter belum dipilih, kode dokter '-' tidak bisa dipakai untuk registrasi..!!");
+            KdDokter.requestFocus();
+        }else if(!encounterTPP.lokasiSiap(kdpoli.getText().trim())){
+            JOptionPane.showMessageDialog(null,"Unit "+TPoli.getText()+" belum dipetakan ke Lokasi SATUSEHAT, registrasi belum bisa disimpan.\nLaporkan ke IT..!!");
+            kdpoli.requestFocus();
         }else if(TNoRM.getText().trim().equals("")||TPasien.getText().trim().equals("")){
             Valid.textKosong(TNoRM,"pasien");
         }else if(TPoli.getText().trim().equals("")){
@@ -8678,6 +8693,9 @@ private void KdDokterKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
 }//GEN-LAST:event_KdDokterKeyPressed
 
 private void BtnDokterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnDokterActionPerformed
+        if(!BtnDokter.isEnabled()){
+            return; //dikunci untuk unit penunjang, termasuk lewat tombol panah atas di kode dokter
+        }
         pilihan=1;
         akses.setform("DlgReg");
         if(aktifjadwal.equals("aktif")){
@@ -8709,9 +8727,13 @@ private void BtnDokterActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
 private void kdpoliKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_kdpoliKeyPressed
         if(evt.getKeyCode()==KeyEvent.VK_PAGE_DOWN){
             Sequel.cariIsi("select poliklinik.nm_poli from poliklinik where poliklinik.kd_poli=?",TPoli,kdpoli.getText());
+            dokterUnit.isi(kdpoli.getText(),KdDokter,TDokter);
         }else if(evt.getKeyCode()==KeyEvent.VK_UP){
             BtnUnitActionPerformed(null);
         }else{
+            if(evt.getKeyCode()==KeyEvent.VK_ENTER||evt.getKeyCode()==KeyEvent.VK_TAB){
+                dokterUnit.isi(kdpoli.getText(),KdDokter,TDokter);
+            }
             Valid.pindah(evt,KdDokter,TNoRM);
         }
 }//GEN-LAST:event_kdpoliKeyPressed
@@ -10123,6 +10145,10 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         }else if (Sequel.cariInteger("SELECT COUNT(rp.no_rawat) FROM reg_periksa rp WHERE rp.stts = 'Batal' AND rp.no_rawat=?", TNoRw.getText()) > 0) {
                 JOptionPane.showMessageDialog(null, "Maaf, Status Registrasi Pasien Batal");
             }else{
+            if(!encounterTPP.sudahTerkirim(TNoRw.getText())){
+                JOptionPane.showMessageDialog(null,"Encounter SATUSEHAT belum terkirim. Klik Cetak Barcode RM dulu..!!");
+                return;
+            }
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             akses.setform("DlgReg");
             BPJSDataSEP dlgki=new BPJSDataSEP(null,false);
@@ -12248,6 +12274,9 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         if(TPasien.getText().trim().equals("")){
             JOptionPane.showMessageDialog(null,"Maaf, Silahkan anda pilih dulu pasien...!!!");
         }else{
+            if(!encounterTPP.bolehCetak(internalFrame1,TNoRw.getText())){
+                return;
+            }
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             Map<String, Object> param = new HashMap<>();
             param.put("namars",akses.getnamars());
@@ -15393,6 +15422,10 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             JOptionPane.showMessageDialog(null, "Maaf, Silahkan anda pilih dulu dengan menklik data pada table...!!!");
             tbPetugas.requestFocus();
         } else {
+            if(!encounterTPP.sudahTerkirim(TNoRw.getText())){
+                JOptionPane.showMessageDialog(null,"Encounter SATUSEHAT belum terkirim. Klik Cetak Barcode RM dulu..!!");
+                return;
+            }
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             akses.setform("DlgReg");
             BPJSDataSEP dlgki = new BPJSDataSEP(null, false);
@@ -15479,6 +15512,9 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         if(TPasien.getText().trim().equals("")){
             JOptionPane.showMessageDialog(null,"Maaf, Silahkan anda pilih dulu pasien...!!!");
         }else{
+            if(!encounterTPP.bolehCetak(internalFrame1,TNoRw.getText())){
+                return;
+            }
             if ("WEB".equals(tbPetugas.getValueAt(tbPetugas.getSelectedRow(), 25).toString())) {
                 if (Sequel.mengedittf("reg_periksa", "no_rawat=?", "jam_reg=now()", 1, new String[]{TNoRw.getText()}) == true) {
                     Valid.editTable(tabMode, "reg_periksa", "no_rawat", TNoRw, "stts='Belum',biaya_reg='"+TBiaya.getText()+"'");
@@ -15507,6 +15543,9 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         if (TPasien.getText().trim().equals("")) {
             JOptionPane.showMessageDialog(null, "Maaf, Silahkan anda pilih dulu pasien...!!!");
         } else {
+            if(!encounterTPP.bolehCetak(internalFrame1,TNoRw.getText())){
+                return;
+            }
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             if (Sequel.cariIsi("select stts from reg_periksa where no_rawat = ?", TNoRw.getText()).equals("Belum")) {
                 if (tbPetugas.getSelectedRow() != -1) {
@@ -16632,12 +16671,12 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,230));
-            FormInput.setVisible(true);      
+            PanelInput.setPreferredSize(new Dimension(WIDTH,230+indikatorIHS.tinggiBaris()));
+            FormInput.setVisible(true);
             ChkInput.setVisible(true);
-        }else if(ChkInput.isSelected()==false){           
-            ChkInput.setVisible(false);            
-            PanelInput.setPreferredSize(new Dimension(WIDTH, 230));
+        }else if(ChkInput.isSelected()==false){
+            ChkInput.setVisible(false);
+            PanelInput.setPreferredSize(new Dimension(WIDTH, 230+indikatorIHS.tinggiBaris()));
             FormInput.setVisible(true);
             ChkInput.setVisible(true);
         }
@@ -17093,6 +17132,12 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
     }
 
     private void isRegistrasi() {
+        //IHS pasien belum siap : Perbaikan IHS dibuka dulu (kecuali IGD / bayi tanpa NIK yang boleh lolos)
+        indikatorIHS.perbaikiSebelumSimpan(kdpoli.getText().trim());
+        //IHS belum terbit : registrasi ditahan (kecuali IGD, bayi tanpa NIK, SATUSEHAT gangguan)
+        if(!indikatorIHS.bolehSimpan(kdpoli.getText().trim())){
+            return;
+        }
         ceksukses=false;
         status="Baru";
         if(Sequel.cariInteger("select count(reg_periksa.no_rkm_medis) from reg_periksa where reg_periksa.no_rkm_medis=? and reg_periksa.kd_poli=?",TNoRM.getText(),kdpoli.getText())>0){
@@ -17147,6 +17192,7 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         
         if(ceksukses==true){
             UpdateUmur(); 
+            indikatorIHS.sesudahSimpan(TNoRw.getText());
             anjungan.catatLangsung(TNoRw.getText());
             if(!AsalRujukan.getText().equals("")){
                 Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(rujuk_masuk.no_rawat,4),signed)),0) from reg_periksa inner join rujuk_masuk on reg_periksa.no_rawat=rujuk_masuk.no_rawat where reg_periksa.tgl_registrasi='"+Valid.SetTgl(DTPReg.getSelectedItem()+"")+"' ","BR/"+dateformat.format(DTPReg.getDate())+"/",4,NoBalasan);

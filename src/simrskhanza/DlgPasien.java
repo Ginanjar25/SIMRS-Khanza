@@ -1594,6 +1594,9 @@ public class DlgPasien extends javax.swing.JDialog {
             public void keyReleased(KeyEvent e) {}
         });
         
+        //autocomplete alamat dari cache/*.iyem : ketik sebagian nama, daftar saran muncul (menggantikan panah atas -> jendela referensi)
+        pasangAutoCompleteAlamat();
+        
         try {
             pssetalamat=koneksi.prepareStatement("select * from set_alamat_pasien");
             try {
@@ -6676,6 +6679,35 @@ private void MnKartu3ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             this.setCursor(Cursor.getDefaultCursor());
         }
 }//GEN-LAST:event_MnKartu3ActionPerformed
+
+/** Memasang autocomplete wilayah pada kolom alamat pasien dan penanggung jawab (modif.WilayahAutoComplete). */
+private void pasangAutoCompleteAlamat(){
+    grupAlamat=new modif.WilayahAutoComplete.Grup(
+        new javax.swing.JTextField[]{Propinsi,Kabupaten,Kecamatan,Kelurahan},
+        new String[]{"PROPINSI","KABUPATEN","KECAMATAN","KELURAHAN"},
+        new modif.WilayahAutoComplete.Pilihan(){
+            @Override
+            public void dipilih(modif.WilayahAutoComplete.Grup grup,int tingkat){
+                KdProp.setText(grup.getKode(0)==null?"":grup.getKode(0));
+                KdKab.setText(grup.getKode(1)==null?"":grup.getKode(1));
+                KdKec.setText(grup.getKode(2)==null?"":grup.getKode(2));
+                KdKel.setText(grup.getKode(3)==null?"":grup.getKode(3));
+                kdprop="";
+                kdkab="";
+                kdkec="";
+                kdkel="";
+            }
+        });
+    grupAlamatPj=new modif.WilayahAutoComplete.Grup(
+        new javax.swing.JTextField[]{PropinsiPj,KabupatenPj,KecamatanPj,KelurahanPj},
+        new String[]{"PROPINSI","KABUPATEN","KECAMATAN","KELURAHAN"},null);
+    for(int i=0;i<4;i++){
+        modif.WilayahAutoComplete.pasang(grupAlamat,i);
+        modif.WilayahAutoComplete.pasang(grupAlamatPj,i);
+    }
+}
+
+private modif.WilayahAutoComplete.Grup grupAlamat,grupAlamatPj;
 
 private void KelurahanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_KelurahanKeyPressed
    if(evt.getKeyCode()==KeyEvent.VK_ENTER){

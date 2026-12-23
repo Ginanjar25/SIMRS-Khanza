@@ -1,0 +1,631 @@
+package modif;
+
+import fungsi.koneksiDB;
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.Container;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.HashMap;
+import java.util.Map;
+import javax.swing.AbstractButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.SwingWorker;
+import javax.swing.Timer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
+
+/**
+ * Status SATUSEHAT di form registrasi, dua chip : IHS pasien, dan Encounter bila registrasi hari ini dipilih.
+ * Selama Encounter belum terkirim tombol Bridging SEP dinonaktifkan. Chip hanya memeriksa, pengiriman
+ * dilakukan tombol cetak barcode RM. Klik chip IHS yang bertanda panah untuk memperbaiki, klik chip lain
+ * untuk memeriksa ulang.
+ */
+public class IndikatorIHS {
+    private static final Color HIJAU=new Color(27,158,75),KUNING=new Color(242,183,5),
+                               MERAH=new Color(217,48,37),ABU=new Color(140,140,140),BIRU=new Color(37,99,235);
+    //status IHS pasien yang sedang tampil, dipakai untuk menentukan status Encounter
+    private static final int IHS_DICEK=0,IHS_SIAP=1,IHS_BELUM=2,IHS_GANGGUAN=3;
+    private final EncounterTPP encounter=new EncounterTPP();
+    private final IhsPasienCache cacheIhs=new IhsPasienCache();
+    private final PantauIgdIhs pantauIgd=new PantauIgdIhs();
+    //simpan IGD yang baru lolos tanpa IHS siap, dicatat ke pantau setelah registrasi benar-benar tersimpan
+    private boolean igdTanpaIhs=false;
+    //status tombol sebelum dikunci (mis. dari hak akses), dikembalikan saat dibuka
+    private final Map<AbstractButton,Boolean> semula=new HashMap<>();
+    private AbstractButton[] tombol;
+    private JTextComponent noRawat;
+    private final Connection koneksi=koneksiDB.condb();
+    private final widget.Label judul=new widget.Label();
+    private final Chip chipIhs=new Chip(),chipEncounter=new Chip();
+    private JTextComponent noRm,nmPasien;
+    //pasien + registrasi yang sedang ditampilkan, supaya jawaban yang terlambat untuk pasien lain diabaikan
+    private String sedang="";
+    //registrasi hari ini yang sedang ditampilkan, null bila tidak ada
+    private EncounterTPP.Data dataEncounter;
+    private int statusIhs=IHS_DICEK;
+    private boolean terpasang=false;
+
+    /** Tinggi tambahan panel input untuk baris status, 0 bila fitur tidak aktif. */
+    public int tinggiBaris(){
+        return terpasang?28:0;
+    }
+
+    /**
+     * @param x,y posisi baris status di form; label "SATUSEHAT :" mengikuti gaya label form (lebar 70).
+     */
+    public void pasang(Container form,final JTextComponent noRm,JTextComponent nmPasien,JTextComponent noRawat,
+            int x,int y,AbstractButton... tombol){
+        if(!EncounterTPP.aktif()){
+            return;
+        }
+        terpasang=true;
+        this.noRm=noRm;
+        this.nmPasien=nmPasien;
+        this.noRawat=noRawat;
+        this.tombol=tombol;
+        judul.setText("SATUSEHAT :");
+        judul.setVisible(false);
+        form.add(judul);
+        judul.setBounds(x,y,70,23);
+        form.add(chipIhs);
+        chipIhs.setBounds(x+74,y,230,23);
+        form.add(chipEncounter);
+        chipEncounter.setBounds(x+310,y,340,23);
+        chipIhs.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if(chipIhs.panah){
+                    DlgQuickFixIHSTPP.buka(chipIhs,noRm.getText().trim());
+                }
+                periksa();
+            }
+        });
+        chipEncounter.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                periksa();
+            }
+        });
+        //ditunda sebentar supaya tidak mengecek di setiap ketikan
+        final Timer jeda=new Timer(500,new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                periksa();
+            }
+        });
+        jeda.setRepeats(false);
+        DocumentListener berubah=new DocumentListener() {
+            private void ulang(){
+                sedang="";
+                sembunyikan();
+                jeda.restart();
+            }
+            @Override
+            public void insertUpdate(DocumentEvent e) { ulang(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { ulang(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { ulang(); }
+        };
+        noRm.getDocument().addDocumentListener(berubah);
+        nmPasien.getDocument().addDocumentListener(berubah);
+        noRawat.getDocument().addDocumentListener(berubah);
+        //Registrasi dan IGD sama-sama terdaftar; form yang sedang tidak tampil (mis. sudah ditutup) dilewati
+        final Container formIni=form;
+        EncounterTPP.saatSelesai(new Runnable() {
+            @Override
+            public void run() {
+                if(formIni.isShowing()){
+                    periksa();
+                }
+            }
+        });
+    }
+
+    /**
+     * Dipanggil tepat sebelum registrasi disimpan : bila IHS pasien belum siap (NIK salah, belum ada di
+     * SATUSEHAT, bayi tanpa NIK), Perbaikan IHS dibuka dulu. Penahanan simpan ada di {@link #bolehSimpan}.
+     * Pasien yang memang boleh lolos (IGD, bayi tanpa NIK) tidak dibuka dialognya, perbaikan lewat klik lampu IHS.
+     */
+    public void perbaikiSebelumSimpan(String kdPoli){
+        if(!terpasang||kdPoli.equals("IGDK")||bayiTanpaNik(noRm.getText().trim())){
+            return;
+        }
+        //sudah diotorisasi supervisor/IT untuk pasien ini hari ini : tidak perlu membuka perbaikan lagi
+        if(chipIhs.panah&&chipIhs.isVisible()&&!encounter.pasienDiotorisasi(noRm.getText().trim())){
+            DlgQuickFixIHSTPP.buka(chipIhs,noRm.getText().trim());
+            periksa();
+        }
+    }
+
+    /**
+     * Registrasi hanya boleh disimpan bila IHS pasien sudah terbit. Pengecualian sama dengan Lanjut Encounter :
+     * pasien IGD, bayi yang belum ber-NIK, dan SATUSEHAT sedang tidak terhubung. Fitur mati : selalu boleh.
+     * Dipanggil setelah {@link #perbaikiSebelumSimpan}, jadi hasil perbaikan sudah ikut terhitung.
+     * @return false bila simpan harus dibatalkan, alasannya sudah ditampilkan ke petugas.
+     */
+    public boolean bolehSimpan(String kdPoli){
+        igdTanpaIhs=false;
+        if(!terpasang||!EncounterTPP.aktif()){
+            return true;
+        }
+        String rm=noRm.getText().trim();
+        if(rm.equals("")){
+            return true; //validasi pasien kosong ada di form
+        }
+        String nik="";
+        boolean bayi=false;
+        try(PreparedStatement ps=koneksi.prepareStatement(
+                "select ifnull(no_ktp,'') as nik,ifnull(timestampdiff(year,tgl_lahir,curdate()),1) as umur from pasien where no_rkm_medis=?")){
+            ps.setString(1,rm);
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next()){
+                    return true;
+                }
+                nik=rs.getString("nik").trim();
+                bayi=rs.getInt("umur")<1;
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+            return true; //gagal memeriksa tidak boleh menahan pendaftaran
+        }
+        boolean lampuPasienIni=sedang.startsWith(rm+"|");
+        if(!cacheIhs.ihsBerlaku(rm,nik).equals("")||(lampuPasienIni&&statusIhs==IHS_SIAP)){
+            return true;
+        }
+        if(kdPoli.equals("IGDK")){
+            igdTanpaIhs=true; //boleh simpan, tetapi wajib tuntas dalam batas waktu (lihat sesudahSimpan)
+            return true;
+        }
+        if((bayi&&!nik.matches("\\d{16}"))||(lampuPasienIni&&statusIhs==IHS_GANGGUAN)){
+            return true;
+        }
+        //izin supervisor/IT untuk pasien ini hari ini (get IHS dan percobaan input IHS sudah gagal)
+        if(encounter.pasienDiotorisasi(rm)){
+            return true;
+        }
+        String sebab;
+        if(lampuPasienIni&&statusIhs==IHS_DICEK){
+            sebab="IHS pasien masih dicek ke SATUSEHAT. Tunggu sebentar sampai lampu IHS berubah, lalu klik Simpan lagi.";
+        }else if(!nik.matches("\\d{16}")){
+            sebab="NIK pasien kosong atau bukan 16 digit, sehingga IHS tidak bisa terbit.\nKlik lampu IHS (merah) untuk memperbaiki NIK.";
+        }else{
+            sebab="Pasien dengan NIK "+nik+" belum terdaftar di SATUSEHAT (IHS belum terbit).\nKlik lampu IHS (kuning) untuk mendaftarkan pasien atau memperbaiki NIK.";
+        }
+        System.out.println("IndikatorIHS: simpan registrasi ditahan, IHS belum terbit rm="+rm+" petugas="+fungsi.akses.getkode());
+        if(lampuPasienIni&&statusIhs==IHS_DICEK){
+            JOptionPane.showMessageDialog(null,"Registrasi belum bisa disimpan.\n\n"+sebab,"IHS pasien belum terbit",JOptionPane.WARNING_MESSAGE);
+            return false;
+        }
+        //petugas mengajukan otorisasi, menunggu persetujuan lalu klik Simpan lagi
+        encounter.mintaOtorisasiIhs(chipIhs,rm,"Registrasi belum bisa disimpan. "+sebab.replace('\n',' '));
+        return false;
+    }
+
+    /** Alasan pengiriman Encounter terakhir yang gagal di PC ini, kosong bila belum pernah dicoba. */
+    private String gagalTerakhir(String nomor){
+        EncounterSatuSehat.Hasil lama=encounter.hasilTerakhir(nomor);
+        return ((lama!=null)&&!lama.isTerbit())?" Kirim Encounter terakhir gagal: "+lama.pesan:"";
+    }
+
+    /** Pasien umur kurang dari 1 tahun dengan NIK kosong / bukan 16 digit, boleh lolos simpan tanpa IHS. */
+    private boolean bayiTanpaNik(String rm){
+        try(PreparedStatement ps=koneksi.prepareStatement(
+                "select ifnull(no_ktp,''),ifnull(timestampdiff(year,tgl_lahir,curdate()),1) from pasien where no_rkm_medis=?")){
+            ps.setString(1,rm);
+            try(ResultSet rs=ps.executeQuery()){
+                return rs.next()&&(rs.getInt(2)<1)&&!rs.getString(1).trim().matches("\\d{16}");
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+            return false;
+        }
+    }
+
+    /**
+     * Dipanggil setelah registrasi berhasil tersimpan : registrasi IGD yang lolos tanpa IHS siap dicatat di pantau
+     * (batas 30 menit), supaya NIK/IHS dan Encounter-nya ditagih sampai tuntas.
+     */
+    public void sesudahSimpan(String noRawat){
+        if(igdTanpaIhs){
+            igdTanpaIhs=false;
+            pantauIgd.catat(noRawat,noRm.getText().trim());
+        }
+    }
+
+    private void sembunyikan(){
+        judul.setVisible(false);
+        chipIhs.setVisible(false);
+        chipEncounter.setVisible(false);
+    }
+
+    private void periksa(){
+        final String rm=noRm.getText().trim();
+        //sakelar dimatikan saat form terbuka : lampu hilang dan tombol yang dikunci dibuka lagi
+        if(!EncounterTPP.aktif()){
+            sedang="";
+            buka();
+            sembunyikan();
+            return;
+        }
+        if(rm.equals("")||nmPasien.getText().trim().equals("")){
+            buka();
+            sembunyikan();
+            return;
+        }
+        String nikDibaca="";
+        boolean bayi=false;
+        try(PreparedStatement ps=koneksi.prepareStatement(
+                "select ifnull(no_ktp,'') as nik,ifnull(timestampdiff(year,tgl_lahir,curdate()),1) as umur from pasien where no_rkm_medis=?")){
+            ps.setString(1,rm);
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next()){
+                    buka();
+                    sembunyikan();
+                    return;
+                }
+                nikDibaca=rs.getString("nik").trim();
+                bayi=rs.getInt("umur")<1;
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+            sembunyikan();
+            return;
+        }
+        final String nik=nikDibaca,kunci=rm+"|"+nikDibaca+"|"+noRawat.getText().trim();
+        sedang=kunci;
+        dataEncounter=bacaEncounter(noRawat.getText().trim(),rm);
+        judul.setVisible(true);
+        //IHS yang pernah ditemukan/didaftarkan untuk NIK ini dipakai langsung tanpa bertanya ke SATUSEHAT
+        String tersimpan=cacheIhs.ihsBerlaku(rm,nik);
+        if(!tersimpan.equals("")){
+            tampilIhs(IHS_SIAP,HIJAU,"IHS Siap",tersimpan,"IHS "+tersimpan+(nik.matches("\\d{16}")?"":" (bayi, terdaftar dengan NIK ibu)"),false);
+            return;
+        }
+        if(!nik.matches("\\d{16}")){
+            cacheIhs.simpan(rm,"",nik.equals("-")?"":nik,"",IhsPasienCache.INVALID_NIK,IhsPasienCache.CARI_NIK);
+            tampilIhs(IHS_BELUM,MERAH,bayi?"Bayi tanpa NIK":"NIK salah","klik untuk perbaiki",
+                    "NIK di data pasien kosong atau bukan 16 digit. Klik untuk memperbaiki.",true);
+            return;
+        }
+        tampilIhs(IHS_DICEK,ABU,"Cek IHS...","",
+                "Sedang mengecek ke SATUSEHAT.",false);
+        new SwingWorker<String,Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                return EncounterTPP.satuSehat().cariIhsPasien(nik);
+            }
+            @Override
+            protected void done() {
+                if(!kunci.equals(sedang)){
+                    return;
+                }
+                try{
+                    String ihs=get();
+                    cacheIhs.simpan(rm,ihs,nik,"",ihs.equals("")?IhsPasienCache.NO_PAT_IHS:IhsPasienCache.VERIFIED,IhsPasienCache.CARI_NIK);
+                    if(ihs.equals("")){
+                        tampilIhs(IHS_BELUM,KUNING,"Belum ada IHS","klik untuk perbaiki",
+                                "NIK "+nik+" tidak ditemukan di SATUSEHAT. Klik untuk memperbaiki NIK atau mendaftarkan pasien.",true);
+                    }else{
+                        tampilIhs(IHS_SIAP,HIJAU,"IHS Siap",ihs,"IHS "+ihs,false);
+                    }
+                }catch(Exception e){
+                    System.out.println("Notifikasi : "+e);
+                    tampilIhs(IHS_GANGGUAN,ABU,"IHS gagal dicek","klik cek ulang",
+                            "SATUSEHAT tidak terhubung. Klik untuk cek ulang.",false);
+                }
+            }
+        }.execute();
+    }
+
+    /** @return registrasi hari ini milik pasien yang tampil, null bila cukup status IHS pasien. */
+    private EncounterTPP.Data bacaEncounter(String nomor,String rm){
+        EncounterTPP.Data data=null;
+        try{
+            data=encounter.baca(nomor);
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+        }
+        //No.Rawat bisa masih milik baris yang dipilih sebelumnya saat petugas mengisi pasien lain
+        if((data==null)||!data.kunjungan.noRm.equals(rm)||!EncounterTPP.berlaku(data)){
+            buka();
+            return null;
+        }
+        if(data.idEncounter.equals("")){
+            kunci("Encounter belum terkirim. Klik Cetak Barcode RM dulu.");
+        }else{
+            buka();
+        }
+        return data;
+    }
+
+    private void tampilIhs(int status,Color warna,String teks,String rincian,String keterangan,boolean bisaDiperbaiki){
+        statusIhs=status;
+        chipIhs.tampil(warna,teks,rincian,keterangan,bisaDiperbaiki,status==IHS_DICEK);
+        tampilEncounter();
+    }
+
+    /**
+     * Status Encounter registrasi hari ini, digabung dengan status IHS : Encounter hanya bisa terbit bila IHS
+     * pasien siap, kecuali IGD dan bayi tanpa NIK yang boleh lanjut dengan konfirmasi saat cetak.
+     */
+    private void tampilEncounter(){
+        EncounterTPP.Data data=dataEncounter;
+        if(data==null){
+            chipEncounter.setVisible(false);
+            return;
+        }
+        String nomor=data.kunjungan.noRawat;
+        if(!data.idEncounter.equals("")){
+            pantauIgd.tuntaskan(nomor);
+            chipEncounter.tampil(HIJAU,"Encounter OK",data.idEncounter,"ID Encounter "+data.idEncounter,false,false);
+            return;
+        }
+        //supervisor/IT sudah mengizinkan No.Rawat ini dilanjutkan tanpa Encounter : tombol yang dikunci dibuka lagi
+        if(encounter.diotorisasi(nomor)){
+            buka();
+            chipEncounter.tampil(KUNING,"Dilanjutkan (otorisasi)","Encounter tidak terbit",
+                    "Supervisor/IT mengizinkan No.Rawat ini dilanjutkan tanpa Encounter SATUSEHAT. Rincian ada di tabel otorisasi_encounter_satusehat.",false,false);
+            return;
+        }
+        if(encounter.sedangDikirim(nomor)){
+            chipEncounter.tampil(ABU,"Mengirim Encounter...","","Encounter sedang dikirim ke SATUSEHAT.",false,true);
+            return;
+        }
+        //IGD disimpan tanpa IHS : tagih sampai IHS dan Encounter tuntas dalam batas waktu
+        PantauIgdIhs.Status pantau=data.kunjungan.kdPoli.equals("IGDK")?pantauIgd.belumTuntas(nomor):null;
+        if(pantau!=null){
+            String sisa=pantau.lewat()?"lewat "+(pantau.menitBerlalu-pantau.batasMenit)+" mnt":"sisa "+pantau.sisa()+" mnt";
+            chipEncounter.tampil(pantau.lewat()?MERAH:KUNING,"IGD belum tuntas",sisa,
+                    "Pasien IGD disimpan tanpa IHS. Keluarga wajib menuntaskan NIK/IHS dan Encounter di loket TPP dalam "
+                    +pantau.batasMenit+" menit sejak registrasi ("+sisa+")."+gagalTerakhir(nomor)+" Klik untuk cek ulang.",false,pantau.lewat());
+            return;
+        }
+        OtorisasiEncounter.Permintaan minta=encounter.permintaanOtorisasi(nomor);
+        if((minta!=null)&&minta.status.equals("MENUNGGU")){
+            kunci("Menunggu otorisasi supervisor/IT. "+minta.pesanGagal);
+            chipEncounter.tampil(KUNING,"Menunggu otorisasi","diajukan "+minta.waktuDiminta.substring(11,16),
+                    "Permintaan otorisasi menunggu supervisor/IT (tombol Otorisasi di Registrasi). Klik untuk cek ulang setelah disetujui.",false,false);
+            return;
+        }
+        EncounterSatuSehat.Hasil lama=encounter.hasilTerakhir(nomor);
+        if((lama!=null)&&!lama.isTerbit()){
+            kunci("Encounter belum terkirim. "+lama.pesan);
+            chipEncounter.tampil(lama.gangguan?KUNING:MERAH,"Encounter gagal",lama.pesan,
+                    lama.pesan+" Perbaiki lalu Cetak Barcode RM lagi. Klik untuk cek ulang.",false,false);
+            return;
+        }
+        //sama dengan EncounterTPP.bolehLanjut : IGD, atau bayi yang belum ber-NIK
+        boolean bayiTanpaNik=data.bayi&&!data.kunjungan.nikPasien.trim().matches("\\d{16}");
+        boolean pengecualian=data.kunjungan.kdPoli.equals("IGDK")||bayiTanpaNik;
+        //syarat di luar IHS pasien yang tidak perlu bertanya ke SATUSEHAT diperiksa lebih dulu
+        String kurang=EncounterSatuSehat.syaratKurang(data.kunjungan);
+        if(!kurang.equals("")){
+            String ringkas=kurang.startsWith("Dokter")?"dokter belum dipilih":
+                    kurang.startsWith("NIK dokter")?"NIK dokter belum valid":"unit belum dipetakan ke Lokasi";
+            chipEncounter.tampil(MERAH,"Encounter tertahan",ringkas,kurang,false,false);
+            return;
+        }
+        if(statusIhs==IHS_SIAP){
+            periksaDokter(data);
+        }else if(statusIhs==IHS_BELUM){
+            if(pengecualian){
+                chipEncounter.tampil(KUNING,"Encounter tertahan","bisa lanjut dengan konfirmasi",
+                        "IHS pasien belum siap. "+(bayiTanpaNik?"Bayi tanpa NIK":"Pasien IGD")+" boleh dilanjutkan dengan konfirmasi saat Cetak Barcode RM, tetapi Encounter tidak terbit.",false,false);
+            }else{
+                chipEncounter.tampil(MERAH,"Encounter tertahan","perbaiki IHS dulu",
+                        "Encounter tidak bisa terbit sebelum IHS pasien siap. Perbaiki lewat chip IHS di sebelah kiri.",false,false);
+            }
+        }else if(statusIhs==IHS_GANGGUAN){
+            chipEncounter.tampil(KUNING,"Belum dikirim","SATUSEHAT tidak terhubung",
+                    "SATUSEHAT tidak terhubung. Saat Cetak Barcode RM petugas diminta konfirmasi untuk lanjut.",false,false);
+        }else{
+            chipEncounter.tampil(ABU,"Belum dikirim","","Menunggu hasil cek IHS.",false,false);
+        }
+    }
+
+    /**
+     * Langkah terakhir sebelum "Siap dikirim" : setting SATUSEHAT PC ini dan dokter registrasi harus terdaftar
+     * sebagai Practitioner di SATUSEHAT. IHS dokter yang ditemukan disimpan, jadi biasanya tanpa menunggu.
+     */
+    private void periksaDokter(EncounterTPP.Data data){
+        final EncounterSatuSehat satuSehat=EncounterTPP.satuSehat();
+        if(!satuSehat.settingLengkap()){
+            chipEncounter.tampil(KUNING,"Belum dikirim","setting SATUSEHAT PC belum lengkap",
+                    "Setting SATUSEHAT di PC ini belum lengkap. Laporkan ke IT.",false,false);
+            return;
+        }
+        final String kunci=sedang,nikDokter=data.kunjungan.nikDokter.trim(),nmDokter=data.kunjungan.nmDokter;
+        chipEncounter.tampil(ABU,"Cek syarat...","","Mengecek dokter "+nmDokter+" di SATUSEHAT.",false,true);
+        new SwingWorker<String,Void>() {
+            @Override
+            protected String doInBackground() throws Exception {
+                return satuSehat.cariIhsDokter(nikDokter);
+            }
+            @Override
+            protected void done() {
+                if(!kunci.equals(sedang)){
+                    return;
+                }
+                try{
+                    if(get().equals("")){
+                        chipEncounter.tampil(MERAH,"Encounter tertahan","dokter belum terdaftar di SATUSEHAT",
+                                "NIK dokter "+nmDokter+" tidak ditemukan sebagai Practitioner di SATUSEHAT. Laporkan ke IT.",false,false);
+                    }else{
+                        chipEncounter.tampil(BIRU,"Siap dikirim","tekan Cetak Barcode RM",
+                                "IHS pasien, dokter dan lokasi unit sudah siap. Encounter dikirim saat tombol Cetak Barcode RM / RM Rajal ditekan.",false,false);
+                    }
+                }catch(Exception e){
+                    System.out.println("Notifikasi : "+e);
+                    chipEncounter.tampil(KUNING,"Belum dikirim","SATUSEHAT tidak terhubung",
+                            "Dokter tidak bisa dicek, SATUSEHAT tidak terhubung. Saat Cetak Barcode RM petugas diminta konfirmasi untuk lanjut.",false,false);
+                }
+            }
+        }.execute();
+    }
+
+    private void kunci(String alasan){
+        for(AbstractButton t:tombol){
+            if(!semula.containsKey(t)){
+                semula.put(t,t.isEnabled());
+            }
+            t.setEnabled(false);
+            t.setToolTipText(alasan);
+        }
+    }
+
+    private void buka(){
+        for(AbstractButton t:tombol){
+            if(semula.containsKey(t)){
+                t.setEnabled(semula.remove(t));
+                t.setToolTipText(null);
+            }
+        }
+    }
+
+    /**
+     * Chip/pil status : latar warna status yang dipudarkan, titik status, teks tebal, rincian tipis, dan
+     * tanda panah bila bisa diklik untuk diperbaiki. Titik berdenyut selama proses berjalan.
+     */
+    private static class Chip extends JLabel {
+        private Color warna=ABU;
+        private String rincian="";
+        private boolean panah=false,disorot=false;
+        private float denyut=1f;
+        private final Timer animasi;
+
+        Chip(){
+            setOpaque(false);
+            setFont(new Font("Tahoma",Font.BOLD,11));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setVisible(false);
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseEntered(MouseEvent e) { disorot=true; repaint(); }
+                @Override
+                public void mouseExited(MouseEvent e) { disorot=false; repaint(); }
+            });
+            animasi=new Timer(60,new ActionListener() {
+                private float langkah=-0.06f;
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    denyut=denyut+langkah;
+                    if((denyut<=0.3f)||(denyut>=1f)){
+                        langkah=-langkah;
+                        denyut=Math.max(0.3f,Math.min(1f,denyut));
+                    }
+                    repaint();
+                }
+            });
+        }
+
+        void tampil(Color warna,String teks,String rincian,String keterangan,boolean panah,boolean berdenyut){
+            this.warna=warna;
+            this.rincian=rincian;
+            this.panah=panah;
+            //hijau (IHS Siap / Encounter OK) sudah final dan tidak membuka form : kursor biasa, bukan tangan
+            setCursor(Cursor.getPredefinedCursor((panah||!warna.equals(HIJAU))?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
+            if(berdenyut){
+                animasi.start();
+            }else{
+                animasi.stop();
+                denyut=1f;
+            }
+            setText(teks);
+            setToolTipText(keterangan);
+            setVisible(true);
+            repaint();
+        }
+
+        @Override
+        public void setVisible(boolean tampak) {
+            super.setVisible(tampak);
+            if(!tampak&&(animasi!=null)){
+                animasi.stop();
+            }
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2=(Graphics2D)g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            String teks=getText();
+            int tinggi=Math.min(getHeight()-2,19),atas=(getHeight()-tinggi)/2,titik=7,kiri=8,jarak=6;
+            int ruangPanah=panah?14:0,maks=getWidth()-1;
+            Font tebal=getFont(),tipis=tebal.deriveFont(Font.PLAIN);
+            FontMetrics fmTebal=g2.getFontMetrics(tebal),fmTipis=g2.getFontMetrics(tipis);
+            //rincian dipotong dengan "..." bila tidak muat
+            int dasar=kiri+titik+jarak+fmTebal.stringWidth(teks)+ruangPanah+10;
+            String sisa=rincian;
+            if(!sisa.equals("")){
+                int muat=maks-dasar-8;
+                if(fmTipis.stringWidth(sisa)>muat){
+                    while((sisa.length()>0)&&(fmTipis.stringWidth(sisa+"...")>muat)){
+                        sisa=sisa.substring(0,sisa.length()-1);
+                    }
+                    sisa=sisa.trim().equals("")?"":sisa.trim()+"...";
+                }
+            }
+            int lebar=Math.min(dasar+(sisa.equals("")?0:8+fmTipis.stringWidth(sisa)),maks);
+            //latar dan garis tepi
+            g2.setColor(campur(warna,disorot?0.78f:0.88f));
+            g2.fillRoundRect(0,atas,lebar,tinggi,tinggi,tinggi);
+            g2.setColor(campur(warna,disorot?0.35f:0.55f));
+            g2.drawRoundRect(0,atas,lebar,tinggi,tinggi,tinggi);
+            //titik status dengan lingkar halus
+            int ty=atas+(tinggi-titik)/2;
+            g2.setColor(new Color(warna.getRed(),warna.getGreen(),warna.getBlue(),(int)(70*denyut)));
+            g2.fillOval(kiri-2,ty-2,titik+4,titik+4);
+            g2.setColor(new Color(warna.getRed(),warna.getGreen(),warna.getBlue(),(int)(255*denyut)));
+            g2.fillOval(kiri,ty,titik,titik);
+            //teks tebal lalu rincian tipis
+            Color tulisan=gelap(warna);
+            int baseline=atas+(tinggi-fmTebal.getHeight())/2+fmTebal.getAscent(),tx=kiri+titik+jarak;
+            g2.setFont(tebal);
+            g2.setColor(tulisan);
+            g2.drawString(teks,tx,baseline);
+            if(!sisa.equals("")){
+                tx=tx+fmTebal.stringWidth(teks)+8;
+                g2.setColor(campur(tulisan,0.25f));
+                g2.fillOval(tx-5,atas+tinggi/2-1,2,2);
+                g2.setFont(tipis);
+                g2.drawString(sisa,tx,baseline);
+            }
+            //panah tanda bisa diklik untuk diperbaiki
+            if(panah){
+                int px=lebar-13,py=atas+tinggi/2;
+                g2.setColor(tulisan);
+                g2.setStroke(new BasicStroke(1.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g2.drawLine(px,py-3,px+3,py);
+                g2.drawLine(px+3,py,px,py+3);
+            }
+            g2.dispose();
+        }
+
+        /** Warna dicampur putih, porsi 0 = warna asli, 1 = putih. */
+        private static Color campur(Color w,float porsi){
+            return new Color((int)(w.getRed()+(255-w.getRed())*porsi),
+                    (int)(w.getGreen()+(255-w.getGreen())*porsi),
+                    (int)(w.getBlue()+(255-w.getBlue())*porsi));
+        }
+
+        private static Color gelap(Color w){
+            return new Color((int)(w.getRed()*0.62f),(int)(w.getGreen()*0.62f),(int)(w.getBlue()*0.62f));
+        }
+    }
+}

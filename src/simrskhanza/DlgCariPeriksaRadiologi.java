@@ -2126,6 +2126,8 @@ private void tbDokterKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_
                 String jk = Sequel.cariIsi("SELECT IF(ps.jk = 'L', 'M', 'F') AS jk FROM pasien ps WHERE ps.no_rkm_medis =" + norm + "");
                 String tgl_lahir = Sequel.cariIsi("SELECT DATE_FORMAT(ps.tgl_lahir, '%d.%m.%Y') AS tgl_lahir FROM pasien ps WHERE ps.no_rkm_medis=" + norm + "");
                 String catatanpasien = Sequel.cariIsi("SELECT pr.noorder FROM permintaan_radiologi pr WHERE pr.no_rawat = '"+tbDokter.getValueAt(tbDokter.getSelectedRow(),0).toString()+"' AND pr.tgl_hasil = '"+tbDokter.getValueAt(tbDokter.getSelectedRow(),3).toString()+"' AND pr.jam_hasil = '"+tbDokter.getValueAt(tbDokter.getSelectedRow(),4).toString()+"'");
+                //sama dengan DlgPeriksaRadiologi.barcodePermeriksaanRad : tanpa awalan "PR"+tahun (6 karakter), agar cocok dengan pencarian PatientComments di service Orthanc
+                catatanpasien = catatanpasien.length() > 6 ? catatanpasien.substring(6) : catatanpasien;
                 DialogQrCode.show(this, no_periksa + "-" + split_norm + "\t" + nm_pasien + "." + gelar + "." + nm_dokter + "\t" + jk + "\t" + tgl_lahir + "\t" + catatanpasien, no_periksa + "-" + split_norm + " " + gelar + ". " + nm_pasien);
                 this.setCursor(Cursor.getDefaultCursor());
             }

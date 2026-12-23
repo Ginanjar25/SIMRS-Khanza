@@ -205,6 +205,10 @@ import widget.DialogCatatan;
  * @author dosen
  */
 public final class DlgIGD extends javax.swing.JDialog {
+    //lampu SATUSEHAT (IHS pasien & Encounter) dan pantau IGD 30 menit, tanpa mengunci tombol (pasien IGD boleh lolos)
+    private final modif.IndikatorIHS indikatorIHS=new modif.IndikatorIHS();
+    private final modif.EncounterTPP encounterTPP=new modif.EncounterTPP();
+    private modif.WarnaTablePantauIGD warnaPantau;
     private final DefaultTableModel tabMode;
     private sekuel Sequel=new sekuel();
     private validasi Valid=new validasi();
@@ -283,6 +287,7 @@ public final class DlgIGD extends javax.swing.JDialog {
         super(parent, modal);
         initComponents();
         initIGD();
+        indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,162);
 
         this.setLocation(8,1);
         setSize(885,674);
@@ -369,7 +374,8 @@ public final class DlgIGD extends javax.swing.JDialog {
                 column.setMaxWidth(0);
             }
         }
-        tbPetugas.setDefaultRenderer(Object.class, new WarnaTableIGD());
+        //warna asli IGD + baris IGD yang NIK/IHS dan Encounter-nya belum tuntas (kuning, merah bila lewat 30 menit)
+        tbPetugas.setDefaultRenderer(Object.class, warnaPantau=new modif.WarnaTablePantauIGD(tbPetugas,2));
 
         TNoReg.setDocument(new batasInput((byte)8).getKata(TNoReg));
         TNoRw.setDocument(new batasInput((byte)17).getKata(TNoRw));
@@ -9540,6 +9546,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             JOptionPane.showMessageDialog(null,"Maaf, Silahkan anda pilih dulu pasien...!!!");
         }else{
             simpanAntrianIGD(tbPetugas.getValueAt(tbPetugas.getSelectedRow(),2).toString(), tbPetugas.getValueAt(tbPetugas.getSelectedRow(),5).toString(), "0", "now()", "0000-00-00 00:00:00", TNoReg.getText());
+            //Encounter SATUSEHAT dikirim di background, cetak tidak menunggu dan tidak dikunci (pasien IGD)
+            encounterTPP.kirimLatar(TNoRw.getText());
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             Map<String, Object> param = new HashMap<>();
             param.put("namars",akses.getnamars());
@@ -12519,6 +12527,9 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
      
     private void tampil() {
         Valid.tabelKosong(tabMode);   
+        if(warnaPantau!=null){
+            warnaPantau.muat();
+        }
          if(R1.isSelected()==false){
             stts = " and reg_periksa.stts != 'Batal' ";
         }else{
@@ -12810,7 +12821,7 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,188));
+            PanelInput.setPreferredSize(new Dimension(WIDTH,188+indikatorIHS.tinggiBaris()));
             FormInput.setVisible(true);      
             ChkInput.setVisible(true);
         }else if(ChkInput.isSelected()==false){           
@@ -13557,6 +13568,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
     }
     
     private void isRegistrasiIGD(){
+        //IGD selalu boleh disimpan; bila IHS belum siap, ditandai untuk dicatat di pantau setelah simpan berhasil
+        indikatorIHS.bolehSimpan("IGDK");
         ceksukses=false;
             switch (TStatus.getText()) {
                 case "Baru":
@@ -13625,6 +13638,7 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             } 
             if(ceksukses==true){
                 UpdateUmur(); 
+                indikatorIHS.sesudahSimpan(TNoRw.getText());
                 if(!AsalRujukan.getText().equals("")){
                     Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(rujuk_masuk.no_rawat,4),signed)),0) from reg_periksa inner join rujuk_masuk on reg_periksa.no_rawat=rujuk_masuk.no_rawat where reg_periksa.tgl_registrasi='"+Valid.SetTgl(DTPReg.getSelectedItem()+"")+"' ","BR/"+dateformat.format(DTPReg.getDate())+"/",4,NoBalasan);
 
