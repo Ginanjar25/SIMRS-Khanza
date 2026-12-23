@@ -28,8 +28,8 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 
 /**
- * Encounter SATUSEHAT di meja TPP : dikirim dari tombol cetak barcode RM / RM Rajal, dan Bridging SEP baru
- * aktif setelah terkirim. Aktif bila tabel setting_encounter_tpp berisi aktif='1' (berlaku untuk semua PC).
+ * Encounter SATUSEHAT di meja TPP : dikirim dari tombol cetak barcode RM / RM Rajal. Bridging SEP tidak
+ * dikunci (di loket SEP dibuat sebelum cetak barcode). Aktif bila tabel setting_encounter_tpp berisi aktif='1' (berlaku untuk semua PC).
  * Semua method dipanggil dari thread tampilan; hanya panggilan ke SATUSEHAT yang berjalan di background,
  * karena koneksi database dipakai bersama seluruh aplikasi.
  */
@@ -52,6 +52,16 @@ public class EncounterTPP {
     /** Mendaftarkan form yang ingin diperbarui setiap pengiriman Encounter selesai. */
     static void saatSelesai(Runnable r){
         SAAT_SELESAI.add(r);
+    }
+
+    /** Sakelar diubah di PC ini : lampu di form yang terbuka diperbarui (dijalankan di thread tampilan). */
+    static void kabariSakelar(){
+        javax.swing.SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                kabari();
+            }
+        });
     }
 
     private static void kabari(){
@@ -198,8 +208,9 @@ public class EncounterTPP {
     }
 
     /**
-     * Kirim Encounter di background tanpa menunggu dan tanpa mengunci (dipakai Barcode RM di form IGD) :
-     * cetak tetap jalan, hasilnya tampil di lampu Encounter. Bila terbit, pantau IGD ikut tuntas.
+     * Kirim Encounter di background tanpa menunggu dan tanpa mengunci (setelah Simpan Registrasi, Regist Booking,
+     * dan Barcode RM di form IGD) : hasilnya tampil di lampu Encounter. Bila terbit, pantau IGD ikut tuntas.
+     * Cetak barcode RM yang diklik saat pengiriman masih berjalan menunggu pengiriman yang sama, tidak mengirim dua kali.
      */
     public void kirimLatar(String noRawat){
         if(!aktif()){

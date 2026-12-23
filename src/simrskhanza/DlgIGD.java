@@ -288,6 +288,14 @@ public final class DlgIGD extends javax.swing.JDialog {
         initComponents();
         initIGD();
         indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,162);
+        indikatorIHS.saatTinggiBerubah(new Runnable() {
+            @Override
+            public void run() {
+                isForm();
+                PanelInput.revalidate();
+                PanelInput.repaint();
+            }
+        });
 
         this.setLocation(8,1);
         setSize(885,674);

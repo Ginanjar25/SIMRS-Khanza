@@ -130,11 +130,11 @@ public class DlgPermintaanOtorisasi extends JDialog {
         judulRiwayat.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         judulRiwayat.setPreferredSize(new Dimension(200,23));
         judulRiwayat.setPreferredSize(new Dimension(190,23));
-        widget.Button BtnUbah=UI.tombol("Ubah Keputusan","Edit.png",'E',150);
+        widget.Button BtnUbah=UI.tombol("Ubah Keputusan","inventaris.png",'E',150);
         BtnUbah.setPreferredSize(new Dimension(150,26));
         BtnUbah.setToolTipText("Alt+E, ubah keputusan baris yang dipilih di tabel riwayat (setujui/tolak/cabut)");
         BtnUbah.addActionListener(evt->ubahKeputusan());
-        widget.Button BtnHapus=UI.tombol("Hapus","Delete.png",'H',100);
+        widget.Button BtnHapus=UI.tombol("Hapus","stop_f2.png",'H',100);
         BtnHapus.setPreferredSize(new Dimension(100,26));
         BtnHapus.setToolTipText("Alt+H, hapus baris yang dipilih (menunggu atau riwayat). Hanya peran IT.");
         BtnHapus.addActionListener(evt->hapusBaris());
@@ -158,11 +158,11 @@ public class DlgPermintaanOtorisasi extends JDialog {
         TCatatan.setPreferredSize(new Dimension(260,23));
         widget.Button BtnSetuju=UI.tombol("Setujui","save-16x16.png",'S',110);
         BtnSetuju.addActionListener(evt->putuskan(true));
-        widget.Button BtnTolak=UI.tombol("Tolak","Delete.png",'T',100);
+        widget.Button BtnTolak=UI.tombol("Tolak","Cancel-2-16x16.png",'T',100);
         BtnTolak.addActionListener(evt->putuskan(false));
-        widget.Button BtnSegar=UI.tombol("Segarkan","refresh.png",'R',110);
+        widget.Button BtnSegar=UI.tombol("Segarkan","Search-16x16.png",'R',110);
         BtnSegar.addActionListener(evt->isi());
-        widget.Button BtnTutup=UI.tombol("Tutup","cross.png",'U',100);
+        widget.Button BtnTutup=UI.tombol("Keluar","exit.png",'K',100);
         BtnTutup.addActionListener(evt->dispose());
         LInfo.setPreferredSize(new Dimension(90,23));
         LInfo.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);

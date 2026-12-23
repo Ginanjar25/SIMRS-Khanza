@@ -760,7 +760,15 @@ public final class DlgReg extends javax.swing.JDialog {
         });
         
         dokterUnit.pasangKunci(kdpoli,KdDokter,TDokter,BtnDokter);
-        indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,192,button3,MnSEP);
+        indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,192);
+        indikatorIHS.saatTinggiBerubah(new Runnable() {
+            @Override
+            public void run() {
+                isForm();
+                PanelInput.revalidate();
+                PanelInput.repaint();
+            }
+        });
         new modif.TombolOtorisasiEncounter().pasang(panelGlass6);
 
         poli.addWindowListener(new WindowListener() {
@@ -10145,10 +10153,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         }else if (Sequel.cariInteger("SELECT COUNT(rp.no_rawat) FROM reg_periksa rp WHERE rp.stts = 'Batal' AND rp.no_rawat=?", TNoRw.getText()) > 0) {
                 JOptionPane.showMessageDialog(null, "Maaf, Status Registrasi Pasien Batal");
             }else{
-            if(!encounterTPP.sudahTerkirim(TNoRw.getText())){
-                JOptionPane.showMessageDialog(null,"Encounter SATUSEHAT belum terkirim. Klik Cetak Barcode RM dulu..!!");
-                return;
-            }
+            //pasien MJKN tidak melewati Simpan : Encounter dikirim di background saat membuka SEP (dilewati bila sudah ada)
+            encounterTPP.kirimLatar(TNoRw.getText());
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             akses.setform("DlgReg");
             BPJSDataSEP dlgki=new BPJSDataSEP(null,false);
@@ -15422,10 +15428,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
             JOptionPane.showMessageDialog(null, "Maaf, Silahkan anda pilih dulu dengan menklik data pada table...!!!");
             tbPetugas.requestFocus();
         } else {
-            if(!encounterTPP.sudahTerkirim(TNoRw.getText())){
-                JOptionPane.showMessageDialog(null,"Encounter SATUSEHAT belum terkirim. Klik Cetak Barcode RM dulu..!!");
-                return;
-            }
+            //pasien MJKN tidak melewati Simpan : Encounter dikirim di background saat membuka SEP (dilewati bila sudah ada)
+            encounterTPP.kirimLatar(TNoRw.getText());
             this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             akses.setform("DlgReg");
             BPJSDataSEP dlgki = new BPJSDataSEP(null, false);
@@ -17193,6 +17197,8 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         if(ceksukses==true){
             UpdateUmur(); 
             indikatorIHS.sesudahSimpan(TNoRw.getText());
+            //Encounter dikirim di background begitu tersimpan, supaya tetap terkirim walau barcode RM lupa dicetak
+            encounterTPP.kirimLatar(TNoRw.getText());
             anjungan.catatLangsung(TNoRw.getText());
             if(!AsalRujukan.getText().equals("")){
                 Valid.autoNomer3("select ifnull(MAX(CONVERT(RIGHT(rujuk_masuk.no_rawat,4),signed)),0) from reg_periksa inner join rujuk_masuk on reg_periksa.no_rawat=rujuk_masuk.no_rawat where reg_periksa.tgl_registrasi='"+Valid.SetTgl(DTPReg.getSelectedItem()+"")+"' ","BR/"+dateformat.format(DTPReg.getDate())+"/",4,NoBalasan);
