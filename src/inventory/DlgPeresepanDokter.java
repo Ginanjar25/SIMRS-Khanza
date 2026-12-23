@@ -64,6 +64,10 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
     private double x=0,y=0,kenaikan=0,ttl=0,ppnobat=0,jumlahracik=0,persenracik=0,kapasitasracik=0;
     private int i=0,z=0,row2=0,r=0;
     private boolean ubah=false,copy=false,sukses=true;
+    /** Obat kronis BPJS yang masih berlaku untuk kunjungan kronisNoRawat, dimuat saat jumlah obat pertama diinput. */
+    private modif.ObatKronisSebelumnya kronisSebelumnya=null;
+    private String kronisNoRawat="";
+    private final java.util.HashSet<String> kronisInputBaru=new java.util.HashSet<>();
     private boolean[] pilih; 
     private double[] jumlah,harga,beli,stok,kapasitas,p1,p2,stokgudang;
     private String[] no,kodebarang,namabarang,kodesatuan,kandungan,letakbarang,namajenis,aturan,industri,komposisi,subTotal;
@@ -113,7 +117,13 @@ public final class DlgPeresepanDokter extends javax.swing.JDialog {
              }
         };
         tbResep.setModel(tabModeResep);
-        
+        tabModeResep.addTableModelListener(e -> {
+            // jumlah obat (kolom 1) diinput: cek obat kronis BPJS sebelumnya
+            if(e.getType()==javax.swing.event.TableModelEvent.UPDATE&&e.getColumn()==1&&e.getFirstRow()>=0&&e.getFirstRow()==e.getLastRow()){
+                jumlahObatDiinput(e.getFirstRow());
+            }
+        });
+
 //        tabModeResep.addTableModelListener(e -> {
 //            int row = e.getFirstRow();
 //            int col = e.getColumn();
@@ -2960,6 +2970,7 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         SetHarga();
         ubah=false;
         copy=false;
+        kronisSebelumnya=null;
     }
     
     public void setNoRm(String norwt,String KodeDokter,String NamaDokter,String Pasien,String kodepj,String status) {        
@@ -2974,6 +2985,7 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         SetHarga();
         ubah=false;
         copy=false;
+        kronisSebelumnya=null;
     }
     
     public void setNoRm(String norwt,Date tanggal,String status) {        
@@ -2994,6 +3006,7 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         SetHarga();
         ubah=false;
         copy=false;
+        kronisSebelumnya=null;
     }
     
     private void jam(){
@@ -6107,6 +6120,43 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
         }
     }
     
+    /** Jumlah obat baris tersebut diinput: dicatat, lalu dicek sekali setelah event selesai (beberapa baris sekaligus = satu peringatan). */
+    private void jumlahObatDiinput(int baris){
+        if(!this.isVisible()||!KdPj.getText().equals("BPJ")||!"ralan".equals(status)||baris>=tabModeResep.getRowCount()){
+            return;
+        }
+        Object jumlah=tabModeResep.getValueAt(baris,1);
+        if(jumlah==null||Valid.SetAngka(jumlah.toString())<=0){
+            return;
+        }
+        boolean belumDijadwalkan=kronisInputBaru.isEmpty();
+        kronisInputBaru.add(tabModeResep.getValueAt(baris,3).toString());
+        if(belumDijadwalkan){
+            javax.swing.SwingUtilities.invokeLater(() -> cekObatKronisSebelumnya());
+        }
+    }
+
+    /** Pasien BPJS rawat jalan: peringatan bila sudah mendapat obat kronis 30 hari yang belum habis, lihat modif.ObatKronisSebelumnya */
+    private void cekObatKronisSebelumnya(){
+        java.util.HashSet<String> kodebaru=new java.util.HashSet<>(kronisInputBaru);
+        kronisInputBaru.clear();
+        if(kronisSebelumnya==null||!kronisNoRawat.equals(TNoRw.getText())){
+            kronisNoRawat=TNoRw.getText();
+            kronisSebelumnya=modif.ObatKronisSebelumnya.muat(kronisNoRawat,Valid.SetTgl(DTPBeri.getSelectedItem()+""));
+        }
+        java.util.HashSet<String> kodediresepkan=new java.util.HashSet<>();
+        for(int baris=0;baris<tabModeResep.getRowCount();baris++){
+            Object jumlah=tabModeResep.getValueAt(baris,1);
+            if(jumlah!=null&&Valid.SetAngka(jumlah.toString())>0){
+                kodediresepkan.add(tabModeResep.getValueAt(baris,3).toString());
+            }
+        }
+        String pesan=kronisSebelumnya.peringatan(kodebaru,kodediresepkan);
+        if(!pesan.equals("")){
+            JOptionPane.showMessageDialog(rootPane,pesan,"Peringatan Obat Kronis",JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
     private boolean checkPemberianObat3x() {
         try {
             String noRM = Sequel.cariIsi("select no_rkm_medis from reg_periksa where no_rawat = ?",TNoRw.getText());
@@ -6141,8 +6191,8 @@ private void ppBersihkanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-F
 
             for (int i = 0; i < tbResep.getRowCount(); i++) {
                 String kodeBrng = tbResep.getValueAt(i, 3).toString().trim();
-                String jumlah = tbResep.getValueAt(i, 0).toString().trim();
-                if (!kodeBrng.equals("") && !resepSekarang.contains(kodeBrng) && !jumlah.equals("")) {
+                Object jumlah = tbResep.getValueAt(i, 1);
+                if (!kodeBrng.equals("") && !resepSekarang.contains(kodeBrng) && jumlah != null && Valid.SetAngka(jumlah.toString()) > 0) {
                     resepSekarang.add(kodeBrng);
                 }
             }

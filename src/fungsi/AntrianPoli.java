@@ -132,20 +132,12 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
         jsonBody.put("waitingList", waitingList);
 
         String getIP = Sequel.cariIsi("select ruang_poli from side_db.set_ip_antrean where ip_address = ?", akses.getalamatip());
-        URL url = new URL(link + "/poli/" + getIP);
-        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-        connection.setConnectTimeout(3000); // Timeout koneksi 2 detik
-        connection.setReadTimeout(3000);
-        connection.setRequestMethod("POST");
-        connection.setRequestProperty("Content-Type", "application/json");
-        connection.setDoOutput(true);
-
-        String jsonInputString = jsonBody.toString();
-        try (OutputStream os = connection.getOutputStream()) {
-            byte[] input = jsonInputString.getBytes("utf-8");
-            os.write(input, 0, input.length);
+        // harus ke server yang sama dengan kirimAntrianAwal (URLAPIANTRIANPOLI), bukan URLAPIANTRIAN
+        if (getIP.equals("") || linkPoli.equals("")) {
+            return; // IP PC ini belum terdaftar di side_db.set_ip_antrean / URLAPIANTRIANPOLI kosong
         }
-        connection.getResponseCode();
+        URL url = new URL(linkPoli + "/poli/" + getIP);
+        kirimPOST(url, jsonBody.toString());
     } catch (Exception e) {
         e.printStackTrace();
     } finally {

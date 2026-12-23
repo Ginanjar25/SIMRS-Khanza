@@ -491,6 +491,7 @@ public final class RMCari5SOAPTerakhir extends javax.swing.JDialog {
         this.nip = nip;
         this.no_rawat = no_rawat; // pastikan ada field ini
         Status.setSelectedItem(status);
+        TCari.setText("");
         tampil();
     }
 
