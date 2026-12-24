@@ -1430,7 +1430,32 @@ public final class DlgResepObat extends javax.swing.JDialog {
           if (Sequel.cariRegistrasi(TNoRw.getText()) > 0) {
                 JOptionPane.showMessageDialog(rootPane, "Data billing sudah terverifikasi ..!!");
             } else {
+                // RSPW: resep dengan obat kronis BPJS dihapus bersama piutang kronisnya (kronis lebih dulu, agar tidak terhapus sebagian)
+                java.util.List<String[]> obatkronis=modif.ObatKronisPerResep.daftar(NoResep.getText(),TNoRw.getText());
+                if(!obatkronis.isEmpty()){
+                    modif.HapusPiutangKronis hapuskronis=new modif.HapusPiutangKronis();
+                    String tidakbisa=hapuskronis.cekTidakBisa(NoResep.getText());
+                    if(!tidakbisa.equals("")){
+                        JOptionPane.showMessageDialog(rootPane,tidakbisa,"Hapus Resep",JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                    if(JOptionPane.showOptionDialog(rootPane,pesanHapusKronis(obatkronis),"Hapus Resep Obat Kronis",JOptionPane.DEFAULT_OPTION,
+                            JOptionPane.WARNING_MESSAGE,null,new Object[]{"OK"},"OK")!=0){
+                        // jendela ditutup tanpa OK: batal, resep tidak dihapus
+                        return;
+                    }
+                    String pesankronis=hapuskronis.hapus(NoResep.getText(),aktifkanbatch);
+                    if(hapuskronis.isGagal()){
+                        JOptionPane.showMessageDialog(rootPane,pesankronis,"Hapus Resep",JOptionPane.ERROR_MESSAGE);
+                        tampil();
+                        return;
+                    }
+                }
                 hapusDetailPemberianObat();
+                if(!obatkronis.isEmpty()){
+                    // resep yang hanya berisi obat kronis tidak punya detail_pemberian_obat, jadi status validasinya direset di sini
+                    Sequel.queryu2("update resep_obat set tgl_perawatan='0000-00-00',jam='00:00:00' where no_resep=?",1,new String[]{NoResep.getText()});
+                }
 //           Sequel.meghapus("resep_obat","no_resep",NoResep.getText());
 //           Sequel.meghapus("resep_dokter","no_resep",NoResep.getText());
 //           Sequel.meghapus("side_db.resep_obat_info", "no_resep", NoResep.getText());
@@ -1630,8 +1655,28 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             param.put("propinsirs",akses.getpropinsirs());
             param.put("kontakrs",akses.getkontakrs());
             param.put("emailrs",akses.getemailrs());   
-            param.put("logo",Sequel.cariGambar("select setting.logo from setting")); 
-            if(Sequel.cariInteger(
+            param.put("logo",Sequel.cariGambar("select setting.logo from setting"));
+            // RSPW: label aturan pakai obat kronis BPJS resep ini ikut dicetak (kolom sama dengan obat poli)
+            boolean adakronis=false;
+            for(String[] kronis:modif.ObatKronisPerResep.daftar(NoResep.getText(),TNoRw.getText())){
+                if(!kronis[4].trim().equals("")){
+                    adakronis=true;
+                }
+            }
+            String sqlkronis=!adakronis?"":
+                " union all select resep_obat.no_resep,resep_obat.tgl_perawatan,resep_obat.jam,pasien.tgl_lahir, "+
+                "resep_obat.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,databarang.nama_brng,"+
+                "kronis.aturan_pakai as aturan,kronis.jumlah as jml,kodesatuan.satuan,pasien.jk,reg_periksa.umurdaftar,reg_periksa.sttsumur "+
+                ",(SELECT ab.kadaluarsa FROM pemesanan aa " +
+                "JOIN detailpesan ab ON ab.no_faktur = aa.no_faktur " +
+                "WHERE ab.kode_brng = databarang.kode_brng ORDER BY aa.tgl_pesan DESC  LIMIT 1) AS exp "+
+                "from resep_obat inner join reg_periksa on resep_obat.no_rawat=reg_periksa.no_rawat "+
+                "inner join pasien on reg_periksa.no_rkm_medis=pasien.no_rkm_medis "+
+                "inner join "+modif.ObatKronisPerResep.sumber(NoResep.getText(),TNoRw.getText())+" as kronis on kronis.jumlah>0 "+
+                "inner join databarang on databarang.kode_brng=kronis.kode_brng "+
+                "inner join kodesatuan on kodesatuan.kode_sat=databarang.kode_sat "+
+                "where resep_obat.no_resep='"+NoResep.getText()+"' and ifnull(kronis.aturan_pakai,'')<>''";
+            if(adakronis||Sequel.cariInteger(
                     "select count(*) from resep_obat inner join "+
                     "aturan_pakai on resep_obat.no_rawat=aturan_pakai.no_rawat and "+
                     "resep_obat.tgl_perawatan=aturan_pakai.tgl_perawatan and " +
@@ -1654,9 +1699,9 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "resep_obat.jam=aturan_pakai.jam and resep_obat.no_rawat=detail_pemberian_obat.no_rawat "+
                     "and resep_obat.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and " +
                     "resep_obat.jam=detail_pemberian_obat.jam and kodesatuan.kode_sat=databarang.kode_sat "+
-                    "where resep_obat.no_resep='"+NoResep.getText()+"' and aturan_pakai.aturan<>''",param);
+                    "where resep_obat.no_resep='"+NoResep.getText()+"' and aturan_pakai.aturan<>''"+sqlkronis,param);
             }
-            
+
             param.put("logo",Sequel.cariGambar("select setting.logo from setting"));
             if(Sequel.cariInteger(
                     "select count(*) from resep_obat inner join "+
@@ -2651,7 +2696,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 StringBuilder sb2 = new StringBuilder();
                 for (int i = 0; i < selectedRows.length; i++) {
                     int rowIndex = selectedRows[i];
-                    Object cellValue = tbResep.getValueAt(rowIndex, 1);
+                    Object cellValue = buangLabelObat(tbResep.getValueAt(rowIndex, 1));
                     if (cellValue != null && !cellValue.toString().trim().isEmpty()) {
                         //jika racikan
                         if (cellValue.toString().startsWith(" ")) {
@@ -2674,7 +2719,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         }
                     }
 
-                    Object cellValue2 = tbResep.getValueAt(rowIndex, 1);
+                    Object cellValue2 = cellValue;
                     if (cellValue2 != null && !cellValue2.toString().trim().isEmpty()) {
                         if (cellValue.toString().startsWith(" ")) {
                             //jika racikan
@@ -2923,7 +2968,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         rs.getString("no_rawat")+" "+rs.getString("no_rkm_medis")+" "+rs.getString("nm_pasien"),
                         rs.getString("nm_dokter"), no_urut
                     });
-                    tabMode.addRow(new String[]{"","Nama Obat","Jumlah x Harga + Embalase + Tuslah = Total","Aturan Pakai"});                
+                    tabMode.addRow(new String[]{"","Nama Obat","Jumlah x Harga + Embalase + Tuslah = Total","Aturan Pakai"});
+                    // RSPW: bila resep punya obat kronis, obat poli diberi label agar petugas tidak bingung
+                    java.util.List<String[]> daftarkronis=modif.ObatKronisPerResep.daftar(rs.getString("no_resep"),rs.getString("no_rawat"));
+                    String labelpoli=daftarkronis.isEmpty()?"":"[POLI] ";
                     ps2=koneksi.prepareStatement("select concat(databarang.kode_brng,' ',databarang.nama_brng) as kode_nama_brng,databarang.kode_brng,' ',databarang.nama_brng,detail_pemberian_obat.jml,"+
                         "detail_pemberian_obat.biaya_obat,detail_pemberian_obat.embalase,detail_pemberian_obat.tuslah,detail_pemberian_obat.total from "+
                         "detail_pemberian_obat inner join databarang on detail_pemberian_obat.kode_brng=databarang.kode_brng "+
@@ -2942,7 +2990,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         total=0;
                         while(rs2.next()){
                             tabMode.addRow(new String[]{
-                                "",rs2.getString("kode_nama_brng"),rs2.getString("jml")+"  x  "+Valid.SetAngka(rs2.getDouble("biaya_obat"))+
+                                "",labelpoli+rs2.getString("kode_nama_brng"),rs2.getString("jml")+"  x  "+Valid.SetAngka(rs2.getDouble("biaya_obat"))+
                                 " + "+Valid.SetAngka(rs2.getDouble("embalase"))+" + "+Valid.SetAngka(rs2.getDouble("tuslah"))+" = "+Valid.SetAngka(rs2.getDouble("total")),
                                 Sequel.cariIsi("select aturan_pakai.aturan from aturan_pakai where aturan_pakai.tgl_perawatan='"+rs.getString("tgl_perawatan")+"' and "+
                                 "aturan_pakai.jam='"+rs.getString("jam")+"' and aturan_pakai.no_rawat='"+rs.getString("no_rawat")+"' and aturan_pakai.kode_brng='"+rs2.getString("kode_brng")+"'")
@@ -2976,7 +3024,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         rsracikan=psracikan.executeQuery();
                         while(rsracikan.next()){
                             tabMode.addRow(new String[]{
-                                "",rsracikan.getString("no_racik")+". "+rsracikan.getString("nama_racik"),
+                                "",labelpoli+rsracikan.getString("no_racik")+". "+rsracikan.getString("nama_racik"),
                                 rsracikan.getString("jml_dr")+" "+rsracikan.getString("metode")+", Keterangan : "+rsracikan.getString("keterangan"),
                                 rsracikan.getString("aturan_pakai")
                             });
@@ -3030,7 +3078,21 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         }
                     }
                     if(total>0){
-                        tabMode.addRow(new String[]{"","","Total Biaya Resep = "+ Valid.SetAngka(total),""}); 
+                        tabMode.addRow(new String[]{"","","Total Biaya Resep"+(daftarkronis.isEmpty()?"":" Poli")+" = "+ Valid.SetAngka(total),""});
+                    }
+                    // RSPW: obat kronis BPJS resep ini (piutang, tidak masuk total biaya resep)
+                    double totalkronis=0;
+                    for(String[] kronis:daftarkronis){
+                        double jmlkronis=Valid.SetAngka(kronis[2]),subtotalkronis=Valid.SetAngka(kronis[5]);
+                        tabMode.addRow(new String[]{
+                            "","[KRONIS] "+kronis[0]+" "+kronis[1],
+                            kronis[2]+" "+kronis[3]+"  x  "+Valid.SetAngka(jmlkronis>0?subtotalkronis/jmlkronis:0)+" = "+Valid.SetAngka(subtotalkronis),
+                            kronis[4]
+                        });
+                        totalkronis=totalkronis+subtotalkronis;
+                    }
+                    if(totalkronis>0){
+                        tabMode.addRow(new String[]{"","","Total Obat Kronis (Piutang) = "+Valid.SetAngka(totalkronis),""});
                     }
                 }                
                 rs.last();
@@ -3545,6 +3607,29 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         }
     }
     
+    /** Peringatan hapus resep yang punya obat kronis: daftar obat kronis yang ikut dihapus. */
+    private String pesanHapusKronis(java.util.List<String[]> obatkronis){
+        StringBuilder pesan=new StringBuilder("<html><body style='width:380px'>"+
+            "<font color='#B00000'><b>RESEP INI MEMILIKI OBAT KRONIS</b></font><br>"+
+            "Menghapus resep akan menghapus juga obat kronisnya (piutang), dan stoknya dikembalikan:<br><br>"+
+            "<table cellpadding='2' cellspacing='0' style='border:1px solid #C8C8C8'>");
+        for(String[] obat:obatkronis){
+            pesan.append("<tr><td>&bull; ").append(html(obat[1])).append("</td><td align='right'><b>").append(obat[2]).append(" ").append(html(obat[3]))
+                 .append("</b></td><td>").append(html(obat[4])).append("</td></tr>");
+        }
+        return pesan.append("</table><br>Klik <b>OK</b> untuk menghapus resep beserta obat kronisnya.<br>")
+                    .append("Tutup jendela ini untuk membatalkan (resep tidak dihapus).</body></html>").toString();
+    }
+
+    /** Buang label [POLI]/[KRONIS] di kolom nama obat agar kode obat tetap terbaca. */
+    private static Object buangLabelObat(Object isi){
+        return isi==null?null:isi.toString().replaceFirst("^\\[(POLI|KRONIS)\\] ","");
+    }
+
+    private static String html(String teks){
+        return teks==null?"":teks.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+    }
+
     private void hapusDetailPemberianObat() {
         String tgl_perawatan = Sequel.cariIsi("select tgl_perawatan from resep_obat where no_resep = ?", NoResep.getText());
         String jam = Sequel.cariIsi("select jam from resep_obat where no_resep = ?", NoResep.getText());

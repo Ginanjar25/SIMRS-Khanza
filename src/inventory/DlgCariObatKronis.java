@@ -1757,6 +1757,11 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                         sukses=simpanPiutangKronis(Valid.SetTgl(DTPTgl.getSelectedItem()+""));
                     }
 
+                    if(sukses==true&&!noresep.equals("")&&!notakronis.equals("")){
+                        // detail resep dicatat sebelum piutang dibuat, jadi nota piutang kronis diisi setelahnya
+                        simpanDenganKolom("update side_db.resep_obat_detail set nota_piutang=? where no_resep=?",notakronis,noresep);
+                    }
+
                     if(sukses==true){
                         Sequel.queryu("delete from tampjurnal");
                         if(ttljual>0){
@@ -3792,6 +3797,12 @@ private void JeniskelasKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:even
                     notakronis,kodebrng,tabModeobat.getValueAt(i,4).toString(),""+hargakronis,tabModeobat.getValueAt(i,13).toString(),
                     ""+kronis,""+subtotal,"0","0",""+subtotal,batch,faktur,tabModeobat.getValueAt(i,11).toString())){
                 return false;
+            }
+            if(!noresep.equals("")){
+                // bagian kronis milik resep ini, dipakai HapusPiutangKronis saat resep dihapus (nota No. Rawat bisa dipakai beberapa resep)
+                simpanDenganKolom("insert into side_db.resep_obat_kronis(no_resep,nota_piutang,kode_brng,no_batch,no_faktur,jumlah,total) values(?,?,?,?,?,?,?) "+
+                    "on duplicate key update jumlah=jumlah+values(jumlah),total=total+values(total)",
+                    noresep,notakronis,kodebrng,batch,faktur,""+kronis,""+subtotal);
             }
             if(aktifkanbatch.equals("yes")){
                 Sequel.mengedit("data_batch","no_batch=? and kode_brng=? and no_faktur=?","sisa=sisa-?",4,new String[]{

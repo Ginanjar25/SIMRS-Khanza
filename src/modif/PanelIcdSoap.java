@@ -11,6 +11,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.Rectangle;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -41,6 +43,7 @@ import javax.swing.event.DocumentListener;
  * baris Primary di atas, Secondary di bawahnya sedikit menjorok.
  * Data langsung disimpan ke diagnosa_pasien / prosedur_pasien saat kode dipilih, dihapus,
  * atau dijadikan Primary (prioritas 1), tanpa menunggu tombol Simpan form.
+ * Kotak cari yang kosong menampilkan saran: kode dari kunjungan pasien sebelumnya dan kode yang sering dipakai dokter.
  */
 public class PanelIcdSoap extends JPanel {
     private static final Font HURUF=new Font("Tahoma",0,11);
@@ -51,7 +54,7 @@ public class PanelIcdSoap extends JPanel {
     private final sekuel Sequel=new sekuel();
     private final String status;
     /** Tinggi bilah buka/tutup dan tinggi isi saat terbuka. */
-    public static final int TINGGI_BILAH=22,TINGGI_ISI=115;
+    public static final int TINGGI_BILAH=22,TINGGI_ISI=135;
     /** Status buka/tutup terakhir, diingat selama aplikasi berjalan untuk form yang dibuka berikutnya. */
     private static boolean terakhirterbuka=true;
     private boolean terbuka=terakhirterbuka;
@@ -201,6 +204,10 @@ public class PanelIcdSoap extends JPanel {
         return sb.toString();
     }
 
+    private static String html(String teks){
+        return teks==null?"":teks.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+    }
+
     /** Boleh menambah/menghapus ICD: hak akses Diagnosa Pasien atau hak akses form pemakai. */
     private boolean bolehUbah(){
         return akses.getdiagnosa_pasien()||hakaksesform.getAsBoolean();
@@ -218,6 +225,12 @@ public class PanelIcdSoap extends JPanel {
         private final JPopupMenu popupSaran=new JPopupMenu();
         private final Timer timerCari;
         private final List<String[]> isi=new ArrayList<>();
+        /** Saran riwayat {kode,nama,keterangan}: dari kunjungan pasien sebelumnya lalu yang sering dipakai dokter. */
+        private List<String[]> riwayat=new ArrayList<>();
+        private String riwayatUntuk="";
+        private boolean memuatRiwayat=false;
+        private static final int MAKS_HINT=8;
+        private final JPanel panelHint=new JPanel(new FlowLayout(FlowLayout.LEFT,3,0));
 
         private BagianIcd(boolean diagnosa){
             this.diagnosa=diagnosa;
@@ -235,15 +248,22 @@ public class PanelIcdSoap extends JPanel {
             judul.setPreferredSize(new Dimension(115,23));
 
             TCari.setBackground(new Color(255,255,235));
-            TCari.setToolTipText(diagnosa?"Ketik kode/nama diagnosa (min. 2 huruf), pilih dengan Enter atau klik":"Ketik kode/nama prosedur (min. 2 huruf), pilih dengan Enter atau klik");
-            panelcari=new JPanel(new BorderLayout());
+            TCari.setToolTipText(diagnosa?
+                "Klik untuk melihat diagnosa riwayat pasien & yang sering dipakai dokter, atau ketik kode/nama diagnosa (min. 2 huruf)":
+                "Klik untuk melihat prosedur riwayat pasien & yang sering dipakai dokter, atau ketik kode/nama prosedur (min. 2 huruf)");
+            panelcari=new JPanel(new BorderLayout(0,2));
             panelcari.setOpaque(false);
             panelcari.add(TCari,BorderLayout.CENTER);
+            // Tombol kode saran di bawah kotak cari: sekali klik langsung tersimpan
+            panelHint.setOpaque(false);
+            panelHint.setVisible(false);
+            panelcari.add(panelHint,BorderLayout.PAGE_END);
             panelcari.setVisible(bolehUbah());
 
             JPanel kepala=new JPanel(new BorderLayout(4,0));
             kepala.setOpaque(false);
             kepala.setBorder(BorderFactory.createEmptyBorder(4,8,0,8));
+            judul.setVerticalAlignment(JLabel.TOP);
             kepala.add(judul,BorderLayout.WEST);
             kepala.add(panelcari,BorderLayout.CENTER);
             add(kepala,BorderLayout.PAGE_START);
@@ -285,7 +305,7 @@ public class PanelIcdSoap extends JPanel {
                 }
             });
             JScrollPane scrollsaran=new JScrollPane(listSaran);
-            scrollsaran.setPreferredSize(new Dimension(480,200));
+            scrollsaran.setPreferredSize(new Dimension(600,200));
             popupSaran.setFocusable(false);
             popupSaran.setLayout(new BorderLayout());
             popupSaran.add(scrollsaran,BorderLayout.CENTER);
@@ -300,9 +320,34 @@ public class PanelIcdSoap extends JPanel {
                 @Override
                 public void changedUpdate(DocumentEvent e) {timerCari.restart();}
             });
+            // Kotak cari kosong diklik/difokus: tampilkan saran riwayat tanpa perlu mengetik
+            TCari.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if(TCari.getText().trim().equals("")){
+                        tampilRiwayat();
+                    }
+                }
+            });
+            TCari.addFocusListener(new FocusAdapter() {
+                @Override
+                public void focusGained(FocusEvent e) {
+                    // hanya pindah fokus di form yang sama, bukan saat jendela/dialog konfirmasi ditutup
+                    if(e.getOppositeComponent()!=null&&!e.isTemporary()&&
+                            SwingUtilities.getWindowAncestor(e.getOppositeComponent())==SwingUtilities.getWindowAncestor(TCari)&&
+                            TCari.getText().trim().equals("")){
+                        tampilRiwayat();
+                    }
+                }
+            });
             TCari.addKeyListener(new KeyAdapter() {
                 @Override
                 public void keyPressed(KeyEvent e) {
+                    if(e.getKeyCode()==KeyEvent.VK_DOWN&&!popupSaran.isVisible()&&TCari.getText().trim().equals("")){
+                        tampilRiwayat();
+                        e.consume();
+                        return;
+                    }
                     if(!popupSaran.isVisible()||modelSaran.isEmpty()){
                         return;
                     }
@@ -327,10 +372,15 @@ public class PanelIcdSoap extends JPanel {
             tampilDaftar();
         }
 
-        /** Mencari kode ICD sesuai ketikan, maksimal 50 baris. */
+        /** Mencari kode ICD sesuai ketikan, maksimal 50 baris. Kode yang ada di saran riwayat ditaruh paling atas. */
         private void cariSaran(){
             String kata=TCari.getText().trim();
             modelSaran.clear();
+            if(kata.equals("")&&TCari.isFocusOwner()){
+                // setelah memilih kode (teks dikosongkan), saran riwayat muncul lagi untuk kode berikutnya
+                tampilRiwayat();
+                return;
+            }
             if(kata.length()<2){
                 popupSaran.setVisible(false);
                 return;
@@ -350,8 +400,17 @@ public class PanelIcdSoap extends JPanel {
                 ps.setString(1,kata+"%");
                 ps.setString(2,"%"+kata+"%");
                 rs=ps.executeQuery();
+                List<String[]> lain=new ArrayList<>();
                 while(rs.next()){
-                    modelSaran.addElement(new String[]{rs.getString(1),rs.getString(2)});
+                    String[] dikenal=cariRiwayat(rs.getString(1));
+                    if(dikenal!=null){
+                        modelSaran.addElement(dikenal);
+                    }else{
+                        lain.add(new String[]{rs.getString(1),rs.getString(2)});
+                    }
+                }
+                for(String[] baris:lain){
+                    modelSaran.addElement(baris);
                 }
             } catch (Exception e) {
                 System.out.println("Notifikasi : "+e);
@@ -366,15 +425,192 @@ public class PanelIcdSoap extends JPanel {
                 } catch (Exception e) {
                 }
             }
+            tampilPopup();
+        }
+
+        private void tampilPopup(){
             if(modelSaran.isEmpty()){
                 popupSaran.setVisible(false);
             }else{
                 listSaran.setSelectedIndex(0);
+                listSaran.ensureIndexIsVisible(0);
                 if(TCari.isShowing()){
                     popupSaran.show(TCari,0,TCari.getHeight());
                     TCari.requestFocusInWindow();
                 }
             }
+        }
+
+        private String[] cariRiwayat(String kode){
+            if(!riwayatUntuk.equals(norawat)){
+                return null;
+            }
+            for(String[] baris:riwayat){
+                if(baris[0].equals(kode)){
+                    return baris;
+                }
+            }
+            return null;
+        }
+
+        /** Popup saran riwayat (kode yang sudah ada di kunjungan ini tidak ditampilkan). */
+        private void tampilRiwayat(){
+            if(norawat.equals("")||!bolehUbah()||!TCari.isShowing()){
+                return;
+            }
+            if(!riwayatUntuk.equals(norawat)){
+                muatRiwayatLatar();
+                return;
+            }
+            modelSaran.clear();
+            for(String[] baris:saranBelumAda()){
+                modelSaran.addElement(baris);
+            }
+            tampilPopup();
+        }
+
+        /** Memuat saran sekali per no rawat di belakang layar, lalu memperbarui tombol saran (dan popup bila kotak cari sedang aktif). */
+        private void muatRiwayatLatar(){
+            if(memuatRiwayat||norawat.equals("")||riwayatUntuk.equals(norawat)){
+                return;
+            }
+            memuatRiwayat=true;
+            final String norawatdimuat=norawat,normdimuat=norm;
+            new Thread(()->{
+                List<String[]> hasil=muatRiwayat(norawatdimuat,normdimuat);
+                SwingUtilities.invokeLater(()->{
+                    memuatRiwayat=false;
+                    if(norawatdimuat.equals(norawat)){
+                        riwayat=hasil;
+                        riwayatUntuk=norawatdimuat;
+                        perbaruiHint();
+                        if(TCari.isFocusOwner()&&TCari.getText().trim().equals("")){
+                            tampilRiwayat();
+                        }
+                    }else{
+                        // pasien sudah berganti selama memuat
+                        muatRiwayatLatar();
+                    }
+                });
+            },"SaranIcdRiwayat").start();
+        }
+
+        /** Saran riwayat yang kodenya belum ada di kunjungan ini. */
+        private List<String[]> saranBelumAda(){
+            List<String[]> hasil=new ArrayList<>();
+            if(!riwayatUntuk.equals(norawat)){
+                return hasil;
+            }
+            for(String[] baris:riwayat){
+                boolean ada=false;
+                for(String[] tampil:isi){
+                    if(tampil[0].equals(baris[0])){
+                        ada=true;
+                        break;
+                    }
+                }
+                if(!ada){
+                    hasil.add(baris);
+                }
+            }
+            return hasil;
+        }
+
+        /** Tombol kode saran di bawah kotak cari (maks. 8): oranye = riwayat pasien, hijau tosca = sering dipakai dokter. */
+        private void perbaruiHint(){
+            panelHint.removeAll();
+            List<String[]> saran=bolehUbah()?saranBelumAda():new ArrayList<>();
+            for(int i=0;i<saran.size()&&i<MAKS_HINT;i++){
+                final String[] baris=saran.get(i);
+                boolean pasien=baris[2].startsWith("riwayat pasien");
+                Color warna=pasien?new Color(200,110,0):new Color(0,130,130);
+                JLabel tombol=new JLabel(baris[0]);
+                tombol.setFont(new Font("Tahoma",0,10));
+                tombol.setForeground(warna);
+                tombol.setOpaque(true);
+                tombol.setBackground(pasien?new Color(255,246,232):new Color(236,250,250));
+                tombol.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(warna),BorderFactory.createEmptyBorder(0,4,0,4)));
+                tombol.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                tombol.setToolTipText("<html>Klik untuk menambahkan<br><b>"+html(baris[0])+"</b> - "+html(baris[1])+"<br><font color='#008060'>"+html(baris[2])+"</font></html>");
+                tombol.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        popupSaran.setVisible(false);
+                        tambah(baris[0]);
+                    }
+                });
+                panelHint.add(tombol);
+            }
+            panelHint.setVisible(panelHint.getComponentCount()>0);
+            panelHint.revalidate();
+            panelHint.repaint();
+        }
+
+        /** Riwayat pasien (10 kode terakhir) lalu kode yang sering dipakai dokter 90 hari terakhir (15 terbanyak), tanpa duplikat. Panel Ralan hanya dari pemeriksaan rawat jalan. */
+        private List<String[]> muatRiwayat(String norawatdimuat,String normdimuat){
+            List<String[]> hasil=new ArrayList<>();
+            String kode=diagnosa?"diagnosa_pasien.kd_penyakit":"prosedur_pasien.kode";
+            String nama=diagnosa?"penyakit.nm_penyakit":"icd9.deskripsi_panjang";
+            // panel rawat jalan hanya menyarankan kode dari pemeriksaan rawat jalan
+            String hanyaralan=status.equals("Ralan")?" and "+tabel+".status='Ralan'":"";
+            String gabung=diagnosa?
+                "inner join diagnosa_pasien on diagnosa_pasien.no_rawat=reg_periksa.no_rawat"+hanyaralan+" inner join penyakit on penyakit.kd_penyakit=diagnosa_pasien.kd_penyakit ":
+                "inner join prosedur_pasien on prosedur_pasien.no_rawat=reg_periksa.no_rawat"+hanyaralan+" inner join icd9 on icd9.kode=prosedur_pasien.kode ";
+            PreparedStatement ps=null;
+            ResultSet rs=null;
+            try {
+                if(!normdimuat.equals("")){
+                    ps=koneksi.prepareStatement(
+                        "select "+kode+","+nama+",count(*),date_format(max(reg_periksa.tgl_registrasi),'%d-%m-%Y') as terakhir from reg_periksa "+gabung+
+                        "where reg_periksa.no_rkm_medis=? and reg_periksa.no_rawat<>? group by "+kode+","+nama+" "+
+                        "order by max(reg_periksa.tgl_registrasi) desc,count(*) desc limit 10");
+                    ps.setString(1,normdimuat);
+                    ps.setString(2,norawatdimuat);
+                    rs=ps.executeQuery();
+                    while(rs.next()){
+                        hasil.add(new String[]{rs.getString(1),rs.getString(2),"riwayat pasien "+rs.getInt(3)+"x, terakhir "+rs.getString(4)});
+                    }
+                    rs.close();
+                    ps.close();
+                }
+                String kddokter=Sequel.cariIsi("select dokter.kd_dokter from dokter where dokter.kd_dokter=?",akses.getkode());
+                if(kddokter.equals("")){
+                    kddokter=Sequel.cariIsi("select reg_periksa.kd_dokter from reg_periksa where reg_periksa.no_rawat=?",norawatdimuat);
+                }
+                if(!kddokter.equals("")){
+                    ps=koneksi.prepareStatement(
+                        "select "+kode+","+nama+",count(*) from reg_periksa "+gabung+
+                        "where reg_periksa.kd_dokter=? and reg_periksa.tgl_registrasi>=date_sub(curdate(),interval 90 day) group by "+kode+","+nama+" "+
+                        "order by count(*) desc limit 15");
+                    ps.setString(1,kddokter);
+                    rs=ps.executeQuery();
+                    while(rs.next()){
+                        boolean ada=false;
+                        for(String[] baris:hasil){
+                            if(baris[0].equals(rs.getString(1))){
+                                ada=true;
+                                break;
+                            }
+                        }
+                        if(!ada){
+                            hasil.add(new String[]{rs.getString(1),rs.getString(2),"sering dipakai dokter "+rs.getInt(3)+"x"});
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            } finally{
+                try {
+                    if(rs!=null){
+                        rs.close();
+                    }
+                    if(ps!=null){
+                        ps.close();
+                    }
+                } catch (Exception e) {
+                }
+            }
+            return hasil;
         }
 
         private void pilihSaran(){
@@ -482,6 +718,8 @@ public class PanelIcdSoap extends JPanel {
                 isi.addAll(ambilKode(norawat,status));
             }
             tampilDaftar();
+            perbaruiHint();
+            muatRiwayatLatar();
             perbaruiBilah();
         }
 

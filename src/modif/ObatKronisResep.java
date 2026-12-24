@@ -16,7 +16,7 @@ import java.sql.SQLException;
  *    mis. Seretide/Symbicort yang hanya diisi Jml Kronis) dan resep tersebut adalah resep yang terakhir divalidasi.
  */
 public final class ObatKronisResep {
-    private static final String WHERE=
+    static final String WHERE=
         "where detailpiutang.nota_piutang=? and ("+
             "detailpiutang.kode_brng in (select resep_dokter.kode_brng from resep_dokter where resep_dokter.no_resep=?) "+
             "or detailpiutang.kode_brng in (select resep_dokter_racikan_detail.kode_brng from resep_dokter_racikan_detail where resep_dokter_racikan_detail.no_resep=?) "+
