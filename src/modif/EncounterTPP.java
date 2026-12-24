@@ -75,7 +75,7 @@ public class EncounterTPP {
 
     static class Data {
         final EncounterSatuSehat.Kunjungan kunjungan=new EncounterSatuSehat.Kunjungan();
-        String idEncounter="",tglRegistrasi="",statusLanjut="",stts="";
+        String idEncounter="",tglRegistrasi="",jamReg="",statusLanjut="",stts="";
         boolean bayi=false;
     }
 
@@ -235,6 +235,39 @@ public class EncounterTPP {
         }
     }
 
+    /**
+     * Kirim ulang dari Tindak Lanjut Otorisasi (registrasi tanggal berapa pun), dibaca di thread tampilan.
+     * @return alasan tidak bisa dikirim ulang, "" bila boleh (data siap di {@link #kirimSekarang}).
+     */
+    String siapKirimUlang(Data data){
+        if(data==null){
+            return "Registrasi tidak ditemukan";
+        }else if(!data.idEncounter.equals("")){
+            return "Sudah terkirim";
+        }else if(data.stts.equals("Batal")){
+            return "Registrasi batal";
+        }else if(!data.statusLanjut.equals("Ralan")){
+            return "Rawat inap, dikirim service SatuSehat";
+        }
+        //periode kunjungan mengikuti jam registrasi, bukan jam kirim ulang
+        data.kunjungan.waktuMulai=data.tglRegistrasi+"T"+data.jamReg+"+07:00";
+        return "";
+    }
+
+    /** Mengirim Encounter (hanya panggilan ke SATUSEHAT, boleh dari thread background). */
+    static EncounterSatuSehat.Hasil kirimSekarang(Data data){
+        EncounterSatuSehat.Hasil hasil=satuSehat().kirim(data.kunjungan);
+        System.out.println("EncounterTPP: KIRIM ULANG (tindak lanjut otorisasi) no_rawat="+data.kunjungan.noRawat
+                +(hasil.isTerbit()?" TERBIT "+hasil.idEncounter:" GAGAL "+hasil.pesan.replace('\n',' '))+" petugas="+akses.getkode());
+        return hasil;
+    }
+
+    /** Menyimpan ID Encounter hasil kirim ulang (thread tampilan) dan memperbarui lampu di form yang terbuka. */
+    void simpanKirimUlang(String noRawat,String idEncounter){
+        simpan(noRawat,idEncounter);
+        kabari();
+    }
+
     /** Kunjungan rawat jalan/IGD hari ini yang tidak batal. */
     static boolean berlaku(Data data){
         return data.statusLanjut.equals("Ralan")&&!data.stts.equals("Batal")
@@ -260,7 +293,7 @@ public class EncounterTPP {
                 "select reg_periksa.no_rkm_medis,pasien.nm_pasien,ifnull(pasien.no_ktp,'') as nik,reg_periksa.kd_dokter,pegawai.nama,"+
                 "ifnull(pegawai.no_ktp,'') as nikdokter,reg_periksa.kd_poli,poliklinik.nm_poli,"+
                 "ifnull(satu_sehat_mapping_lokasi_ralan.id_lokasi_satusehat,'') as idlokasi,"+
-                "ifnull(satu_sehat_encounter.id_encounter,'') as idencounter,reg_periksa.tgl_registrasi,reg_periksa.status_lanjut,reg_periksa.stts,"+
+                "ifnull(satu_sehat_encounter.id_encounter,'') as idencounter,reg_periksa.tgl_registrasi,reg_periksa.jam_reg,reg_periksa.status_lanjut,reg_periksa.stts,"+
                 "ifnull(timestampdiff(year,pasien.tgl_lahir,reg_periksa.tgl_registrasi),1) as umur "+
                 "from reg_periksa inner join pasien on pasien.no_rkm_medis=reg_periksa.no_rkm_medis "+
                 "inner join poliklinik on poliklinik.kd_poli=reg_periksa.kd_poli "+
@@ -287,6 +320,7 @@ public class EncounterTPP {
                 k.idLokasi=rs.getString("idlokasi");
                 data.idEncounter=rs.getString("idencounter");
                 data.tglRegistrasi=rs.getString("tgl_registrasi");
+                data.jamReg=rs.getString("jam_reg");
                 data.statusLanjut=rs.getString("status_lanjut");
                 data.stts=rs.getString("stts");
                 data.bayi=rs.getInt("umur")<1;
