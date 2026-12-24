@@ -30,8 +30,9 @@ import javax.swing.text.JTextComponent;
 
 /**
  * Status SATUSEHAT di form registrasi, dua chip : IHS pasien, dan Encounter bila registrasi hari ini dipilih.
- * Selama Encounter belum terkirim tombol Bridging SEP dinonaktifkan. Chip hanya memeriksa, pengiriman
- * dilakukan tombol cetak barcode RM. Klik chip IHS yang bertanda panah untuk memperbaiki, klik chip lain
+ * Tombol yang diberikan ke pasang() dinonaktifkan selama Encounter belum terkirim (Bridging SEP tidak lagi
+ * dikunci : di loket SEP dibuat sebelum cetak barcode). Chip hanya memeriksa, pengiriman dilakukan tombol
+ * cetak barcode RM. Klik chip IHS yang bertanda panah untuk memperbaiki, klik chip lain
  * untuk memeriksa ulang.
  */
 public class IndikatorIHS {
@@ -58,10 +59,34 @@ public class IndikatorIHS {
     private EncounterTPP.Data dataEncounter;
     private int statusIhs=IHS_DICEK;
     private boolean terpasang=false;
+    //baris status sedang diberi tempat di panel input (mengikuti sakelar setting_encounter_tpp)
+    private boolean barisTampil=false;
+    private Runnable saatTinggiBerubah;
 
     /** Tinggi tambahan panel input untuk baris status, 0 bila fitur tidak aktif. */
     public int tinggiBaris(){
-        return terpasang?28:0;
+        return (terpasang&&barisTampil)?28:0;
+    }
+
+    /** Dijalankan saat sakelar berubah sehingga tinggi baris status berubah; form mengatur ulang tinggi panel input. */
+    public void saatTinggiBerubah(Runnable r){
+        saatTinggiBerubah=r;
+    }
+
+    /**
+     * Menyamakan baris status dengan sakelar : sakelar dinyalakan/dimatikan saat form terbuka langsung terlihat
+     * (tinggi panel ikut berubah) tanpa menutup form.
+     * @return sakelar aktif.
+     */
+    private boolean ikutiSakelar(){
+        boolean aktif=EncounterTPP.aktif();
+        if(aktif!=barisTampil){
+            barisTampil=aktif;
+            if(saatTinggiBerubah!=null){
+                saatTinggiBerubah.run();
+            }
+        }
+        return aktif;
     }
 
     /**
@@ -69,10 +94,9 @@ public class IndikatorIHS {
      */
     public void pasang(Container form,final JTextComponent noRm,JTextComponent nmPasien,JTextComponent noRawat,
             int x,int y,AbstractButton... tombol){
-        if(!EncounterTPP.aktif()){
-            return;
-        }
+        //selalu dipasang walau sakelar mati, supaya lampu muncul begitu sakelar dinyalakan tanpa menutup form
         terpasang=true;
+        barisTampil=EncounterTPP.aktif();
         this.noRm=noRm;
         this.nmPasien=nmPasien;
         this.noRawat=noRawat;
@@ -134,6 +158,16 @@ public class IndikatorIHS {
                 }
             }
         });
+        //sakelar diubah dari PC lain : diikuti paling lambat sekitar satu menit (nilai sakelar di-cache 30 detik)
+        Timer sakelar=new Timer(30000,new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                if(formIni.isShowing()&&(ikutiSakelar()!=judul.isVisible())){
+                    periksa();
+                }
+            }
+        });
+        sakelar.start();
     }
 
     /**
@@ -142,7 +176,7 @@ public class IndikatorIHS {
      * Pasien yang memang boleh lolos (IGD, bayi tanpa NIK) tidak dibuka dialognya, perbaikan lewat klik lampu IHS.
      */
     public void perbaikiSebelumSimpan(String kdPoli){
-        if(!terpasang||kdPoli.equals("IGDK")||bayiTanpaNik(noRm.getText().trim())){
+        if(!terpasang||!EncounterTPP.aktif()||kdPoli.equals("IGDK")||bayiTanpaNik(noRm.getText().trim())){
             return;
         }
         //sudah diotorisasi supervisor/IT untuk pasien ini hari ini : tidak perlu membuka perbaikan lagi
@@ -256,7 +290,7 @@ public class IndikatorIHS {
     private void periksa(){
         final String rm=noRm.getText().trim();
         //sakelar dimatikan saat form terbuka : lampu hilang dan tombol yang dikunci dibuka lagi
-        if(!EncounterTPP.aktif()){
+        if(!ikutiSakelar()){
             sedang="";
             buka();
             sembunyikan();

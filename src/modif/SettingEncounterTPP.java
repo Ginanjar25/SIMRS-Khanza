@@ -49,6 +49,7 @@ public final class SettingEncounterTPP {
             nilai=aktifBaru;
             terakhirBaca=System.currentTimeMillis();
             System.out.println("SettingEncounterTPP: Encounter TPP "+(aktifBaru?"DIAKTIFKAN":"DIMATIKAN")+" oleh "+oleh);
+            EncounterTPP.kabariSakelar(); //form yang sedang terbuka di PC ini langsung mengikuti
             return true;
         }catch(Exception e){
             System.out.println("Notifikasi : "+e);

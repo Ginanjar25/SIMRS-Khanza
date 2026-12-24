@@ -58,6 +58,7 @@ public class DlgBookingRegistrasi extends javax.swing.JDialog {
     private StringBuilder htmlContent;
     // fitur antrean anjungan, bila nonaktif registrasi dan bukti booking sama seperti sebelumnya
     private final boolean anjunganaktif=modif.SettingAnjungan.aktif();
+    private final modif.EncounterTPP encounterTPP=new modif.EncounterTPP();
     
     
 
@@ -1438,6 +1439,9 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 }else if(!cekRegis.isBlank() || !cekRegis.isEmpty()){
                     JOptionPane.showMessageDialog(null,"Maaf, Pasien sudah terdaftar dihari yang sama !");
                     tampil();
+                }else if(!modif.GerbangIhsPasien.bolehDaftar(rootPane,tbObat.getValueAt(i,3).toString(),
+                        tbObat.getValueAt(i,4).toString(),tbObat.getValueAt(i,8).toString())){
+                    //IHS pasien belum terbit : pasien ini dilewati, pasien lain yang dicentang tetap diproses
                 }else{
                     if(Sequel.menyimpantf2("reg_periksa","?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?","No.Rawat",19,new String[]{
                         tbObat.getValueAt(i,10).toString(),no_rawat,tbObat.getValueAt(i,5).toString(),jam(),
@@ -1457,6 +1461,8 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                         if(anjunganaktif&&!new RegistrasiAnjungan().catatLangsung(no_rawat,akses.getkode(),"BOOKING")){
                             JOptionPane.showMessageDialog(rootPane,"Registrasi "+no_rawat+" tersimpan, tetapi gagal dicatat di antrean anjungan..!!");
                         }
+                        //Encounter SATUSEHAT dikirim di background, tanpa menunggu (hasilnya tampil di lampu Registrasi)
+                        encounterTPP.kirimLatar(no_rawat);
                     }
                 }
             }
