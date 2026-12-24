@@ -83,20 +83,6 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
 
         JSONArray queueNumber = new JSONArray();
         JSONArray waitingList = new JSONArray();
-
-        // Yang dipanggil = pasien yang dibuka dokter (no_rawat), BUKAN baris pertama antripoli.
-        // Nomor diambil dari antripoli saja (poli_bpjs - no_antrian), tidak dari tiket anjungan.
-        String nomorDipanggil = Sequel.cariIsi(
-            "SELECT CONCAT(IFNULL(ap.poli_bpjs, ''), ' - ', ap.no_antrian) FROM antripoli ap WHERE ap.no_rawat = ?", no_rawat);
-        if (nomorDipanggil.equals("")) {
-            nomorDipanggil = no_reg;
-        }
-        JSONObject dipanggil = new JSONObject();
-        dipanggil.put("no_antrean", nomorDipanggil);
-        dipanggil.put("no_rawat", no_rawat);
-        queueNumber.put(dipanggil);
-
-        // Daftar tunggu: pasien berikutnya selain yang sedang dipanggil.
         ps = koneksi.prepareStatement(
             "SELECT ap.kd_dokter, ap.kd_poli, ap.status, ap.no_rawat, ap.no_antrian, " +
             "DATE(NOW()) AS tanggal, CONCAT(ap.poli_bpjs, ' - ', ap.no_antrian) AS no_reg, " +
@@ -105,19 +91,24 @@ public void kirimAntrean(String kd_poli, String kd_dokter, String no_reg, String
             "WHERE ap.kd_dokter = ? " +
             "AND ap.kd_poli = ? AND ap.status != '2' " +
             "AND DATE(ap.created_at) = DATE(NOW()) " +
-            "AND rp.stts = 'Belum' AND ap.no_rawat <> ? " +
-            "ORDER BY ap.no_antrian ASC LIMIT 3"
+            "AND rp.stts = 'Belum' " +
+            "ORDER BY ap.no_antrian ASC LIMIT 4"
         );
         ps.setString(1, kd_dokter);
         ps.setString(2, kd_poli);
-        ps.setString(3, no_rawat);
         rs = ps.executeQuery();
 
+        int count = 0;
         while (rs.next()) {
             JSONObject antrean = new JSONObject();
             antrean.put("no_antrean", rs.getString("no_reg"));
             antrean.put("no_rawat", rs.getString("no_rawat"));
+            if (count == 0) {
+                queueNumber.put(antrean);
+            } else {
             waitingList.put(antrean);
+        }
+            count++;
         }
 
         // Fill waitingList with "000" placeholders until it has 6 items
