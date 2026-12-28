@@ -75,6 +75,8 @@ public final class DlgCariObatKronis extends javax.swing.JDialog {
     private String notakronis="";
     private widget.Label LTotalKronis;
     private String[] kodebarang,namabarang,kodesatuan,letakbarang,namajenis,aturan,industri,kategori,golongan,no,nobatch,nofaktur,kadaluarsa;
+    /** RSPW: pilihan/revisi iterasi resep oleh petugas farmasi saat validasi. */
+    private modif.PilihIterasiValidasi pilihiter;
     private String signa1="1",signa2="1",nokunjungan="",kdObatSK="",requestJson="",URL="",otorisasi,sql="",aktifpcare="no",no_batchcari="", tgl_kadaluarsacari="", no_fakturcari="", aktifkanbatch="no",kodedokter="",namadokter="",noresep="",bangsal="",bangsaldefault=Sequel.cariIsi("select set_lokasi.kd_bangsal from set_lokasi limit 1"),tampilkan_ppnobat_ralan="",
                    Suspen_Piutang_Obat_Ralan="",Obat_Ralan="",HPP_Obat_Rawat_Jalan="",Persediaan_Obat_Rawat_Jalan="",hppfarmasi="",VALIDASIULANGBERIOBAT="",DEPOAKTIFOBAT="",utc="", no_resep = "";
     private DlgCariBangsal caribangsal=new DlgCariBangsal(null,false);
@@ -104,6 +106,7 @@ public final class DlgCariObatKronis extends javax.swing.JDialog {
     public DlgCariObatKronis(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        pilihiter=new modif.PilihIterasiValidasi(TIter);
         this.setLocation(10,2);
         setSize(656,250);
 
@@ -1800,6 +1803,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                     
                     if(sukses==true){
                         // RSPW: resep awal Iterasi 1x/2x -> resep iterasi BPJS dibuat otomatis dan bukti antrian dicetak
+                        pilihiter.simpan(noresep);
                         modif.ResepIterasiOtomatis.setelahValidasi(noresep);
                         if(ChkNoResep.isSelected()==true){
                             DlgResepObat resep=new DlgResepObat(null,false);
@@ -3698,6 +3702,7 @@ private void JeniskelasKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:even
       this.noresep = no_resep;
       Sequel.cariIsi("SELECT prb from side_db.resep_obat_info where no_resep = ?", TPRB, no_resep);
       Sequel.cariIsi("SELECT iter from side_db.resep_obat_info where no_resep = ?", TIter, no_resep);
+      pilihiter.tampil(no_resep);
       // default jenis resep mengikuti resep dokter
       (Sequel.cariInteger("select count(resep_dokter_racikan.no_resep) from resep_dokter_racikan where resep_dokter_racikan.no_resep=?",no_resep)>0?RbRacikan:RbNonRacikan).setSelected(true);
       RbKaryawanTidak.setSelected(true);
