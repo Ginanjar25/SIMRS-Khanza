@@ -1430,6 +1430,23 @@ public final class DlgResepObat extends javax.swing.JDialog {
           if (Sequel.cariRegistrasi(TNoRw.getText()) > 0) {
                 JOptionPane.showMessageDialog(rootPane, "Data billing sudah terverifikasi ..!!");
             } else {
+                // RSPW: resep awal yang punya resep iterasi BPJS: iterasi ikut dihapus, ditolak bila ada iterasi yang sudah diproses
+                java.util.List<String[]> iterasi=modif.ResepIterasiOtomatis.daftarIterasi(NoResep.getText());
+                if(!iterasi.isEmpty()){
+                    StringBuilder sudah=new StringBuilder(),belum=new StringBuilder();
+                    for(String[] baris:iterasi){
+                        (baris[2].equals("Sudah")?sudah:belum).append("\n- ").append(baris[0]).append(" (").append(baris[1]).append(")");
+                    }
+                    if(sudah.length()>0){
+                        JOptionPane.showMessageDialog(rootPane,"Resep "+NoResep.getText()+" punya resep iterasi yang sudah divalidasi/diserahkan/dikirim ke Apotek BPJS :"+sudah+
+                                "\n\nBatalkan dulu resep iterasi tersebut sebelum menghapus resep awal.","Hapus Resep",JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                    if(JOptionPane.showConfirmDialog(rootPane,"Resep iterasi berikut ikut dihapus :"+belum+"\n\nLanjutkan hapus resep "+NoResep.getText()+"?",
+                            "Hapus Resep Iterasi",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)!=JOptionPane.YES_OPTION){
+                        return;
+                    }
+                }
                 // RSPW: resep dengan obat kronis BPJS dihapus bersama piutang kronisnya (kronis lebih dulu, agar tidak terhapus sebagian)
                 java.util.List<String[]> obatkronis=modif.ObatKronisPerResep.daftar(NoResep.getText(),TNoRw.getText());
                 if(!obatkronis.isEmpty()){
@@ -1459,6 +1476,13 @@ public final class DlgResepObat extends javax.swing.JDialog {
 //           Sequel.meghapus("resep_obat","no_resep",NoResep.getText());
 //           Sequel.meghapus("resep_dokter","no_resep",NoResep.getText());
 //           Sequel.meghapus("side_db.resep_obat_info", "no_resep", NoResep.getText());
+                if(!iterasi.isEmpty()&&Sequel.cariIsi("select if(resep_obat.tgl_perawatan='0000-00-00','Belum','Sudah') from resep_obat where resep_obat.no_resep=?",NoResep.getText()).equals("Belum")){
+                    java.util.List<String> dihapus=modif.ResepIterasiOtomatis.hapusIterasi(NoResep.getText());
+                    if(!dihapus.isEmpty()){
+                        JOptionPane.showMessageDialog(rootPane,"Resep iterasi ikut dihapus :\n- "+String.join("\n- ",dihapus)+
+                                "\n\nResep iterasi akan dibuat ulang saat resep "+NoResep.getText()+" divalidasi lagi.");
+                    }
+                }
                 tampil();
             }
         }

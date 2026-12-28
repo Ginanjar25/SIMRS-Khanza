@@ -20,7 +20,10 @@ public class PilihIterasiValidasi {
     private String iterdokter="0";
     private boolean adainfo=false;
 
-    /** Memasang combo menggantikan kotak teks Iter pada panel yang sama. */
+    /**
+     * Memasang combo menggantikan kotak teks Iter pada panel yang sama.
+     * Selalu aktif, tidak tergantung saklar AKTIFKANITERASIOTOMATIS.
+     */
     public PilihIterasiValidasi(widget.TextBox tIter){
         cmbIter.setModel(new DefaultComboBoxModel(PILIHAN));
         cmbIter.setName("cmbIterValidasi");

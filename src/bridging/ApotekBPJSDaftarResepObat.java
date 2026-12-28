@@ -1586,6 +1586,8 @@ public final class ApotekBPJSDaftarResepObat extends javax.swing.JDialog {
                             ps.close();
                         }
                     }
+                    // RSPW: resep iterasi otomatis yang masih di side_db.resep_obat_iterasi (belum disalin) ikut dihapus
+                    modif.ResepIterasiOtomatis.hapusIterasi(tbResep.getValueAt(tbResep.getSelectedRow(),9).toString());
                 }
                 Sequel.meghapus("bridging_resep_apotek_bpjs","no_sep_apotek",tbResep.getValueAt(tbResep.getSelectedRow(),1).toString());
                 Valid.tabelKosong(tabModeDetail);

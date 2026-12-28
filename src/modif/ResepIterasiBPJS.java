@@ -14,10 +14,16 @@ import java.sql.ResultSet;
  * Seluruh obat resep iterasi berada di luar paket INA-CBG sehingga divalidasi sebagai obat kronis (piutang).
  */
 public final class ResepIterasiBPJS {
-    /** Tabel turunan gabungan permintaan_resep_iterasi_bpjs dan side_db.resep_obat_iterasi (no_resep_awal, no_resep, status_iter). */
-    public static final String DAFTAR=
+    /** true bila iterasi otomatis aktif (AKTIFKANITERASIOTOMATIS = yes di database.xml), dibaca sekali saat aplikasi dibuka. */
+    public static final boolean OTOMATIS=koneksiDB.AKTIFKANITERASIOTOMATIS();
+    /**
+     * Tabel turunan gabungan permintaan_resep_iterasi_bpjs dan side_db.resep_obat_iterasi (no_resep_awal, no_resep, status_iter).
+     * Bila iterasi otomatis nonaktif, hanya permintaan_resep_iterasi_bpjs (tabel side_db.resep_obat_iterasi tidak wajib ada).
+     */
+    public static final String DAFTAR=OTOMATIS?
         "(select permintaan_resep_iterasi_bpjs.no_resep_awal,permintaan_resep_iterasi_bpjs.no_resep,permintaan_resep_iterasi_bpjs.status_iter from permintaan_resep_iterasi_bpjs "+
-        "union select resep_obat_iterasi.no_resep_awal,resep_obat_iterasi.no_resep,resep_obat_iterasi.status_iter from side_db.resep_obat_iterasi)";
+        "union select resep_obat_iterasi.no_resep_awal,resep_obat_iterasi.no_resep,resep_obat_iterasi.status_iter from side_db.resep_obat_iterasi)":
+        "permintaan_resep_iterasi_bpjs";
     /** Jumlah hari obat satu kali pengambilan (JHO resep iterasi). */
     public static final int HARI_OBAT=30;
     /** Resep iterasi boleh diambil paling cepat sekian hari sebelum jatuh tempo. */

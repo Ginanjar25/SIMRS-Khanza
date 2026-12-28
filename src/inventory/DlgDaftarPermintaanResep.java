@@ -138,8 +138,8 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
             tbResepRalan.setDefaultRenderer(Object.class, new WarnaTable());
         }
         aturKolomJadwalIterasi(false);
-        if(AKTIF_APOL){
-            // RSPW: tab khusus resep iterasi BPJS; tabel tbResepRalan dipindah ke tab ini saat dipilih (lihat pilihRalan)
+        if(AKTIF_APOL&&modif.ResepIterasiBPJS.OTOMATIS){
+            // RSPW: tab khusus resep iterasi BPJS (aktif bila AKTIFKANITERASIOTOMATIS=yes); tabel tbResepRalan dipindah ke tab ini saat dipilih (lihat pilihRalan)
             scrollIterasi=new widget.ScrollPane();
             scrollIterasi.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255,255,255)));
             scrollIterasi.setOpaque(true);
@@ -2263,6 +2263,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                             JOptionPane.showMessageDialog(rootPane,"Resep sudah tervalidasi ..!!");
                             tampil();
                         }else {
+                            // RSPW: resep iterasi BPJS yang belum diproses milik resep ini ikut dihapus
+                            modif.ResepIterasiOtomatis.hapusIterasi(NoResep);
                             Sequel.meghapus("resep_obat","no_resep",NoResep);
                             Sequel.meghapus("resep_dokter","no_resep",NoResep);
                             Sequel.meghapus("side_db.resep_obat_info", "no_resep", NoResep);

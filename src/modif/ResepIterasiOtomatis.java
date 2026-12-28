@@ -28,7 +28,7 @@ public final class ResepIterasiOtomatis {
 
     /** Dipanggil setelah validasi resep berhasil (commit): buat resep iterasi bila dokter memilih Iterasi 1x/2x. */
     public static void setelahValidasi(String noresep){
-        if(noresep==null||noresep.equals("")||!koneksiDB.AKTIFKANAPOTEKONLINEBPJS()){
+        if(noresep==null||noresep.equals("")||!ResepIterasiBPJS.OTOMATIS||!koneksiDB.AKTIFKANAPOTEKONLINEBPJS()){
             return;
         }
         String iter=Sequel.cariIsi("select resep_obat_info.iter from side_db.resep_obat_info where resep_obat_info.no_resep=?",noresep);
@@ -44,7 +44,7 @@ public final class ResepIterasiOtomatis {
      * @return true bila resep iterasi sudah ada atau berhasil dibuat, false bila gagal/tidak bisa (pakai form manual)
      */
     public static boolean buatDanCetak(String noresep,int iterasi){
-        if(noresep==null||noresep.equals("")||iterasi<1||iterasi>2){
+        if(!ResepIterasiBPJS.OTOMATIS||noresep==null||noresep.equals("")||iterasi<1||iterasi>2){
             return false;
         }
         try {
@@ -219,7 +219,7 @@ public final class ResepIterasiOtomatis {
 
     /** Resep awal ini sudah punya resep iterasi (otomatis atau dari form Permintaan Iterasi Resep). */
     public static boolean sudahAda(String noresepawal){
-        return Sequel.cariInteger("select count(*) from "+ResepIterasiBPJS.DAFTAR+" as iterasi where iterasi.no_resep_awal=?",noresepawal)>0;
+        return ResepIterasiBPJS.OTOMATIS&&Sequel.cariInteger("select count(*) from "+ResepIterasiBPJS.DAFTAR+" as iterasi inner join resep_obat on resep_obat.no_resep=iterasi.no_resep where iterasi.no_resep_awal=?",noresepawal)>0;
     }
 
     /**
@@ -227,7 +227,7 @@ public final class ResepIterasiOtomatis {
      * Resep Iterasi, Daftar Resep Apotek) ikut melihatnya. Hanya bila resep awal sudah ada di bridging_resep_apotek_bpjs.
      */
     public static void salinKeBpjs(String noresepawal){
-        if(Sequel.cariInteger("select count(*) from bridging_resep_apotek_bpjs where bridging_resep_apotek_bpjs.no_resep=?",noresepawal)==0){
+        if(!ResepIterasiBPJS.OTOMATIS||Sequel.cariInteger("select count(*) from bridging_resep_apotek_bpjs where bridging_resep_apotek_bpjs.no_resep=?",noresepawal)==0){
             return;
         }
         try {
@@ -237,6 +237,90 @@ public final class ResepIterasiOtomatis {
         } catch (Exception e) {
             System.out.println("Notifikasi Salin Resep Iterasi BPJS : "+e);
         }
+    }
+
+    /**
+     * Resep iterasi milik resep awal: {no_resep, status_iter, "Sudah"/"Belum" diproses}.
+     * Sudah diproses = sudah divalidasi, sudah diserahkan, atau sudah dikirim ke Apotek Online BPJS.
+     * Kosong bila iterasi otomatis nonaktif.
+     */
+    public static List<String[]> daftarIterasi(String noresepawal){
+        List<String[]> hasil=new ArrayList<>();
+        if(!ResepIterasiBPJS.OTOMATIS||noresepawal==null||noresepawal.equals("")){
+            return hasil;
+        }
+        PreparedStatement ps=null;
+        ResultSet rs=null;
+        try {
+            ps=koneksiDB.condb().prepareStatement(
+                "select iterasi.no_resep,iterasi.status_iter,if(resep_obat.tgl_perawatan<>'0000-00-00' or resep_obat.tgl_penyerahan<>'0000-00-00' "+
+                "or exists(select 1 from bridging_resep_apotek_bpjs where bridging_resep_apotek_bpjs.no_resep=resep_obat.no_resep),'Sudah','Belum') as diproses "+
+                "from "+ResepIterasiBPJS.DAFTAR+" as iterasi inner join resep_obat on resep_obat.no_resep=iterasi.no_resep "+
+                "where iterasi.no_resep_awal=? order by iterasi.status_iter");
+            ps.setString(1,noresepawal);
+            rs=ps.executeQuery();
+            while(rs.next()){
+                hasil.add(new String[]{rs.getString(1),rs.getString(2),rs.getString(3)});
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+        } finally {
+            tutup(rs,ps);
+        }
+        return hasil;
+    }
+
+    /**
+     * Menghapus resep iterasi yang belum diproses milik resep awal (resep_obat beserta resep_dokter, racikan dan
+     * permintaan_resep_iterasi_bpjs lewat ON DELETE CASCADE, serta baris side_db.resep_obat_iterasi) dalam satu transaksi.
+     * @return nomor resep yang dihapus, kosong bila tidak ada atau gagal (gagal: transaksi dibatalkan)
+     */
+    public static List<String> hapusIterasi(String noresepawal){
+        List<String> dihapus=new ArrayList<>();
+        List<String[]> daftar=daftarIterasi(noresepawal);
+        if(ResepIterasiBPJS.OTOMATIS&&noresepawal!=null&&!noresepawal.equals("")){
+            // baris tabel bantu yang resepnya sudah terhapus lewat jalur lain
+            try {
+                jalankan(koneksiDB.condb(),"delete from side_db.resep_obat_iterasi where no_resep_awal=? "+
+                    "and not exists(select 1 from resep_obat where resep_obat.no_resep=resep_obat_iterasi.no_resep)",noresepawal);
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            }
+        }
+        if(daftar.isEmpty()){
+            return dihapus;
+        }
+        Connection koneksi=koneksiDB.condb();
+        boolean autocommit=true;
+        try {
+            autocommit=koneksi.getAutoCommit();
+            koneksi.setAutoCommit(false);
+            for(String[] iterasi:daftar){
+                if(iterasi[2].equals("Belum")){
+                    jalankan(koneksi,"delete from side_db.resep_obat_iterasi where no_resep=?",iterasi[0]);
+                    jalankan(koneksi,"delete from resep_obat where no_resep=? and tgl_perawatan='0000-00-00'",iterasi[0]);
+                    dihapus.add(iterasi[0]+" ("+iterasi[1]+")");
+                }
+            }
+            koneksi.commit();
+            System.out.println("Notifikasi : resep iterasi milik resep "+noresepawal+" dihapus : "+dihapus+" oleh "+akses.getkode());
+        } catch (Exception e) {
+            try {
+                koneksi.rollback();
+            } catch (Exception ex) {
+                System.out.println("Notifikasi : "+ex);
+            }
+            dihapus.clear();
+            System.out.println("Notifikasi Hapus Resep Iterasi : "+e);
+            JOptionPane.showMessageDialog(null,"Resep iterasi milik resep "+noresepawal+" gagal dihapus.\n"+e.getMessage());
+        } finally {
+            try {
+                koneksi.setAutoCommit(autocommit);
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            }
+        }
+        return dihapus;
     }
 
     private static void jalankan(Connection koneksi,String sql,String... nilai) throws Exception{

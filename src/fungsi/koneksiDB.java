@@ -1242,6 +1242,20 @@ public class koneksiDB {
         }
     }
 
+    /**
+     * true bila fitur iterasi resep otomatis diaktifkan (entry AKTIFKANITERASIOTOMATIS = yes di database.xml).
+     * Meliputi pembuatan resep iterasi saat validasi, tab Resep Iterasi BPJS, tombol Bukti Antrian Iterasi,
+     * dan revisi iterasi di form validasi. Bila entry tidak ada, fitur nonaktif (alur iterasi lama).
+     */
+    public static boolean AKTIFKANITERASIOTOMATIS(){
+        try{
+            prop.loadFromXML(new FileInputStream("setting/database.xml"));
+            return prop.getProperty("AKTIFKANITERASIOTOMATIS","no").trim().equalsIgnoreCase("yes");
+        }catch(Exception e){
+            return false;
+        }
+    }
+
     /** ID Organization BPJS di SATUSEHAT (entry IDORGBPJSSATUSEHAT di database.xml), untuk identifier insurance-subscriber Rujukan SATUSEHAT. */
     public static String IDORGBPJSSATUSEHAT(){
         try{
