@@ -75,7 +75,7 @@ public class DlgBilingRalan extends javax.swing.JDialog {
                    bayar=0,total=0,tamkur=0,detailjs=0,detailbhp=0,besarppn=0,tagihanppn=0,
                    ttlLaborat=0,ttlRadiologi=0,ttlObat=0,ttlRalan_Dokter=0,ttlRalan_Paramedis=0,
                    ttlTambahan=0,ttlPotongan=0,ttlRegistrasi=0,ttlRalan_Dokter_Param=0,ppnobat=0,ttlOperasi=0,
-                   kekurangan=0,obatlangsung;
+                   kekurangan=0,obatlangsung,ttlRetur_Obat=0;
     private int i,r,cek,row2,countbayar=0,z=0,jml=0;
     private String nota_jalan="",dokterrujukan="",polirujukan="",status="",biaya="",tambahan="",totals="",kdptg="",nmptg="",kd_pj="",notaralan="",centangdokterralan="",
             rinciandokterralan="",Tindakan_Ralan="",Laborat_Ralan="",Radiologi_Ralan="",no_rkm_medis, nm_pasien, alamat, jk, umurdaftar, tgl_registrasi, no_nota,
@@ -2948,6 +2948,10 @@ private void tbBillingKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event
                                         JOptionPane.showMessageDialog(rootPane,"Maaf, untuk tambahan potongan obat hanya bisa diisi embalase.\nGunakan Tambahan Biaya jika ingin tambahan lain");
                                         isRawat();
                                         break;
+                                    case "Retur Obat":
+                                        JOptionPane.showMessageDialog(rootPane,"Maaf, retur obat tidak bisa diberi tambahan/potongan.\nUbah retur lewat menu Retur Obat di Kasir Ralan");
+                                        isRawat();
+                                        break;
                                     default:
                                         try{
                                             if(Double.parseDouble(tbBilling.getValueAt(tbBilling.getSelectedRow(),6).toString())!=0){
@@ -3135,7 +3139,12 @@ private void MnHapusTagihanActionPerformed(java.awt.event.ActionEvent evt) {//GE
                 }
 
                 if(obatlangsung>0){
-                    Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Obat Ralan','"+obatlangsung+"','0'","debet=debet+'"+obatlangsung+"'","kd_rek='"+Obat_Langsung_Ralan+"'");   
+                    Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Obat Ralan','"+obatlangsung+"','0'","debet=debet+'"+obatlangsung+"'","kd_rek='"+Obat_Langsung_Ralan+"'");
+                }
+
+                // RSPW: pembalik jurnal retur obat ralan
+                if((-1*ttlRetur_Obat)>0){
+                    Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Retur Obat Ralan','0','"+(-1*ttlRetur_Obat)+"'","kredit=kredit+'"+(-1*ttlRetur_Obat)+"'","kd_rek='"+Obat_Langsung_Ralan+"'");
                 }
                 
                 if(ppnobat>0){
@@ -5198,10 +5207,60 @@ private void MnPeriksaLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
                 }else{
                     tabModeRwJlDr.addRow(new Object[]{false,"","PPN Obat",":",ppnobat,1,0,ppnobat,"Obat"});
                 }
-                tabModeRwJlDr.addRow(new Object[]{true,"",""+Valid.SetAngka3(subttl+ppnobat),"",null,null,null,null,"TtlObat"});            
+                tabModeRwJlDr.addRow(new Object[]{true,"","Total Obat & BHP : "+Valid.SetAngka3(subttl+ppnobat),"",null,null,null,null,"TtlObat"});            
             }else{
-                tabModeRwJlDr.addRow(new Object[]{true,"",""+Valid.SetAngka3(subttl),"",null,null,null,null,"TtlObat"});            
-            }                
+                tabModeRwJlDr.addRow(new Object[]{true,"","Total Obat & BHP : "+Valid.SetAngka3(subttl),"",null,null,null,null,"TtlObat"});
+            }
+        }
+        prosesCariReturObat(subttl+ppnobat);
+    }
+
+    /**
+     * RSPW: retur obat rawat jalan yang dibuat sebelum billing (no_retur_jual = no_rawat + 2 digit).
+     * Retur setelah billing (awalan RJ) tidak dibaca karena sudah dikembalikan tunai dan dijurnal sendiri.
+     * Saat billing disimpan, total retur didebit ke akun Pendapatan Obat Rawat Jalan (set_akun_ralan.Obat_Ralan).
+     */
+    private void prosesCariReturObat(double totalobat) {
+        double totalretur=0;
+        PreparedStatement psretur=null;
+        ResultSet rsretur=null;
+        try {
+            psretur=koneksi.prepareStatement(
+                "select databarang.nama_brng,detreturjual.h_retur,sum(detreturjual.jml_retur*-1) as jml,sum(detreturjual.subtotal*-1) as ttl "+
+                "from returjual inner join detreturjual on returjual.no_retur_jual=detreturjual.no_retur_jual "+
+                "inner join databarang on detreturjual.kode_brng=databarang.kode_brng "+
+                "where returjual.no_retur_jual like ? group by databarang.kode_brng,detreturjual.h_retur order by databarang.nama_brng");
+            psretur.setString(1,TNoRw.getText()+"__");
+            rsretur=psretur.executeQuery();
+            boolean judul=false;
+            while(rsretur.next()){
+                if(!judul){
+                    tabModeRwJlDr.addRow(new Object[]{true,"","Retur Obat :","",null,null,null,null,"Retur Obat"});
+                    judul=true;
+                }
+                tabModeRwJlDr.addRow(new Object[]{
+                    centangobatralan.equals("Yes"),"                           ",rsretur.getString("nama_brng"),":",
+                    rsretur.getDouble("h_retur"),rsretur.getDouble("jml"),0,rsretur.getDouble("ttl"),"Retur Obat"
+                });
+                totalretur=totalretur+rsretur.getDouble("ttl");
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+        } finally{
+            try {
+                if(rsretur!=null){
+                    rsretur.close();
+                }
+                if(psretur!=null){
+                    psretur.close();
+                }
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            }
+        }
+        if(totalretur<0){
+            tabModeRwJlDr.addRow(new Object[]{true,"","Total Retur Obat : "+Valid.SetAngka(totalretur),"",null,null,null,null,"TtlRetur Obat"});
+            tabModeRwJlDr.addRow(new Object[]{true,"","Total Obat Bersih : "+Valid.SetAngka3(totalobat+totalretur),"",null,null,null,null,"TtlRetur Obat"});
         }
     }
 
@@ -5210,7 +5269,7 @@ private void MnPeriksaLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
         ttl=0;
         y=0;
         ttlLaborat=0;ttlRadiologi=0;ttlObat=0;ttlRalan_Dokter=0;ttlRalan_Paramedis=0;ttlTambahan=0;
-        ttlPotongan=0;ttlRegistrasi=0;ttlRalan_Dokter_Param=0;ttlOperasi=0;
+        ttlPotongan=0;ttlRegistrasi=0;ttlRalan_Dokter_Param=0;ttlOperasi=0;ttlRetur_Obat=0;
         int a=tbBilling.getRowCount();
         for(r=0;r<a;r++){ 
             try {                
@@ -5227,6 +5286,9 @@ private void MnPeriksaLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
                         break;
                 case "Obat":
                         ttlObat=ttlObat+y;
+                        break;
+                case "Retur Obat":
+                        ttlRetur_Obat=ttlRetur_Obat+y;
                         break;
                 case "Ralan Dokter":
                         ttlRalan_Dokter=ttlRalan_Dokter+y;
@@ -6395,7 +6457,12 @@ private void MnPeriksaLabActionPerformed(java.awt.event.ActionEvent evt) {//GEN-
                         }
                         
                         if(obatlangsung>0){
-                            Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Obat Ralan','0','"+obatlangsung+"'","kredit=kredit+'"+(obatlangsung)+"'","kd_rek='"+Obat_Langsung_Ralan+"'");    
+                            Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Obat Ralan','0','"+obatlangsung+"'","kredit=kredit+'"+(obatlangsung)+"'","kd_rek='"+Obat_Langsung_Ralan+"'");
+                        }
+
+                        // RSPW: retur obat sebelum billing mengurangi Pendapatan Obat Rawat Jalan
+                        if((-1*ttlRetur_Obat)>0){
+                            Sequel.menyimpan("tampjurnal","'"+Obat_Langsung_Ralan+"','Retur Obat Ralan','"+(-1*ttlRetur_Obat)+"','0'","debet=debet+'"+(-1*ttlRetur_Obat)+"'","kd_rek='"+Obat_Langsung_Ralan+"'");
                         }
                         
                         if(ppnobat>0){
