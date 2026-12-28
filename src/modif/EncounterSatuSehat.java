@@ -40,6 +40,8 @@ public class EncounterSatuSehat {
                       kdPoli="",nmPoli="",idLokasi="";
         //IHS yang sudah tersimpan (bayi terdaftar dengan NIK ibu), dipakai tanpa mencari lewat NIK
         public String ihsPasien="";
+        //waktu mulai kunjungan (yyyy-MM-ddTHH:mm:ss+07:00); kosong = saat dikirim. Diisi saat kirim ulang di hari lain.
+        public String waktuMulai="";
     }
 
     /**
@@ -157,7 +159,7 @@ public class EncounterSatuSehat {
             if(ihsDokter.equals("")){
                 return Hasil.salahData("NIK dokter "+k.nmDokter+" tidak ditemukan di SATUSEHAT. Laporkan ke IT.");
             }
-            Jawaban j=panggil("POST",urlFhir+"/Encounter",susunEncounter(k,ihsPasien,ihsDokter,waktuSekarang()));
+            Jawaban j=panggil("POST",urlFhir+"/Encounter",susunEncounter(k,ihsPasien,ihsDokter,k.waktuMulai.equals("")?waktuSekarang():k.waktuMulai));
             String id=mapper.readTree(j.isi.equals("")?"{}":j.isi).path("id").asText();
             if((j.kode==200||j.kode==201)&&!id.equals("")){
                 return Hasil.terbit(id);

@@ -162,6 +162,10 @@ public class DlgPermintaanOtorisasi extends JDialog {
         BtnTolak.addActionListener(evt->putuskan(false));
         widget.Button BtnSegar=UI.tombol("Segarkan","Search-16x16.png",'R',110);
         BtnSegar.addActionListener(evt->isi());
+        widget.Button BtnTindakLanjut=UI.tombol("Tindak Lanjut","34.png",'L',130);
+        BtnTindakLanjut.setToolTipText("Alt+L, daftar otorisasi yang sudah disetujui: perbaiki data dan kirim ulang Encounter");
+        BtnTindakLanjut.addActionListener(evt->DlgTindakLanjutOtorisasi.buka(this));
+        BtnTindakLanjut.setEnabled(!peran.equals(""));
         widget.Button BtnTutup=UI.tombol("Keluar","exit.png",'K',100);
         BtnTutup.addActionListener(evt->dispose());
         LInfo.setPreferredSize(new Dimension(90,23));
@@ -171,6 +175,7 @@ public class DlgPermintaanOtorisasi extends JDialog {
         panelTombol.add(BtnSetuju);
         panelTombol.add(BtnTolak);
         panelTombol.add(BtnSegar);
+        panelTombol.add(BtnTindakLanjut);
         panelTombol.add(BtnTutup);
         panelTombol.add(LInfo);
         BtnSetuju.setEnabled(!peran.equals(""));
