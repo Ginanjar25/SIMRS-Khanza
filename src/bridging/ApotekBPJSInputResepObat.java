@@ -1308,7 +1308,13 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                         }
                     }
                     
-                    if(Iterasi.getSelectedIndex()>0){
+                    // RSPW: resep iterasi dibuat otomatis (modif.ResepIterasiOtomatis) + cetak bukti antrian; form permintaan iterasi manual hanya bila gagal
+                    if(Iterasi.getSelectedIndex()>0&&modif.ResepIterasiOtomatis.sudahAda(NoResep.getText())){
+                        modif.ResepIterasiOtomatis.salinKeBpjs(NoResep.getText());
+                        JOptionPane.showMessageDialog(null,"Resep iterasi untuk resep "+NoResep.getText()+" sudah dibuat saat validasi resep,\nlihat tab Resep Iterasi BPJS di Daftar Permintaan Resep.");
+                    }else if(Iterasi.getSelectedIndex()>0&&modif.ResepIterasiOtomatis.buatDanCetak(NoResep.getText(),Iterasi.getSelectedIndex())){
+                        // resep iterasi sudah dibuat otomatis dan bukti antrian dicetak
+                    }else if(Iterasi.getSelectedIndex()>0){
                         JOptionPane.showMessageDialog(null,"Silahkan melanjutkan untuk menyimpan permintaan resep iterasi..!!");
                         try {
                             file=new File("./cache/resepnonracikaniter.iyem");

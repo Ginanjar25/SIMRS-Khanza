@@ -53,7 +53,7 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
         "'0' as iter_resep,'' as status_iter";
     private static final String JOIN_ITERASI=AKTIF_APOL?
         "LEFT JOIN side_db.resep_obat_info ON resep_obat_info.no_resep=resep_obat.no_resep \n"+
-        "LEFT JOIN permintaan_resep_iterasi_bpjs ON permintaan_resep_iterasi_bpjs.no_resep=resep_obat.no_resep \n":"\n";
+        "LEFT JOIN "+modif.ResepIterasiBPJS.DAFTAR+" AS permintaan_resep_iterasi_bpjs ON permintaan_resep_iterasi_bpjs.no_resep=resep_obat.no_resep \n":"\n";
     private String bangsal="",aktifkanparsial="no",kamar="",alarm="",DEPOAKTIFOBAT="",rincianobat="",
             formalarm="",nol_detik,detik,NoResep="",TglPeresepan="",JamPeresepan="",finger="",
             NoRawat="",NoRM="",Pasien="",DokterPeresep="",Status="",KodeDokter="",Ruang="",KodeRuang="";
@@ -64,6 +64,10 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
     private BackgroundMusic music;
     private boolean aktif=false,semua;
     private ValidasiResepLock lockValidasi=null;
+    /** Indeks tab Resep Iterasi BPJS di TabPilihRawat (0 Rawat Jalan, 1 Rawat Inap). */
+    private static final int TAB_ITERASI=2;
+    private widget.ScrollPane scrollIterasi;
+    private widget.InternalFrame frameIterasi;
 
     /** Creates new form 
      * @param parent
@@ -75,7 +79,7 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
         tabMode=new DefaultTableModel(null,new Object[]{
                 "No.Resep","Tgl.Peresepan","Jam Peresepan","No.Rawat","No.RM","Pasien","Dokter Peresep","Telaah",
                 "Status","Kode Dokter","Poli/Unit","Kode Poli","Jenis Bayar","Tgl.Validasi","Jam Validasi",
-                "Tgl.Penyerahan","Jam Penyerahan","Iterasi"
+                "Tgl.Penyerahan","Jam Penyerahan","Iterasi","Jatuh Tempo","Keterangan Ambil"
             }){
               @Override public boolean isCellEditable(int rowIndex, int colIndex){return false;}
         };
@@ -132,6 +136,33 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
             tbResepRalan.getColumnModel().getColumn(17).setMinWidth(0);
             tbResepRalan.getColumnModel().getColumn(17).setMaxWidth(0);
             tbResepRalan.setDefaultRenderer(Object.class, new WarnaTable());
+        }
+        aturKolomJadwalIterasi(false);
+        if(AKTIF_APOL){
+            // RSPW: tab khusus resep iterasi BPJS; tabel tbResepRalan dipindah ke tab ini saat dipilih (lihat pilihRalan)
+            scrollIterasi=new widget.ScrollPane();
+            scrollIterasi.setBorder(javax.swing.BorderFactory.createLineBorder(new java.awt.Color(255,255,255)));
+            scrollIterasi.setOpaque(true);
+            frameIterasi=new widget.InternalFrame();
+            frameIterasi.setBorder(null);
+            frameIterasi.setLayout(new java.awt.BorderLayout());
+            frameIterasi.add(scrollIterasi,java.awt.BorderLayout.CENTER);
+            TabPilihRawat.addTab("Resep Iterasi BPJS",frameIterasi);
+
+            // RSPW: cetak (ulang) Bukti Antrian Iterasi Obat dari menu samping
+            widget.Button BtnBuktiIterasi=new widget.Button();
+            BtnBuktiIterasi.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/item.png")));
+            BtnBuktiIterasi.setText("Bukti Antrian Iterasi");
+            BtnBuktiIterasi.setFocusPainted(false);
+            BtnBuktiIterasi.setFont(new java.awt.Font("Tahoma",0,11));
+            BtnBuktiIterasi.setGlassColor(new java.awt.Color(255,255,255));
+            BtnBuktiIterasi.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+            BtnBuktiIterasi.setMargin(new java.awt.Insets(1,1,1,1));
+            BtnBuktiIterasi.setPreferredSize(new Dimension(135,23));
+            BtnBuktiIterasi.setRoundRect(false);
+            BtnBuktiIterasi.addActionListener(e -> cetakBuktiIterasi());
+            FormMenu.add(BtnBuktiIterasi);
+            FormMenu.setPreferredSize(new Dimension(137,FormMenu.getComponentCount()*24+4));
         }
         
         tabMode2=new DefaultTableModel(null,new Object[]{
@@ -422,7 +453,7 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
             @Override
             public void windowClosed(WindowEvent e) {
                 if(dokter.getTable().getSelectedRow()!= -1){ 
-                    if(TabPilihRawat.getSelectedIndex()==0){
+                    if(isTabRalan()){
                         CrDokter.setText(dokter.getTable().getValueAt(dokter.getTable().getSelectedRow(),1).toString());
                         CrDokter.requestFocus();
                     }else if(TabPilihRawat.getSelectedIndex()==1){
@@ -1556,8 +1587,8 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
 }//GEN-LAST:event_tbResepRalanKeyPressed
 
     private void BtnPrintActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPrintActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){            
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis. Tidak ada data yang bisa anda print...!!!!");
                    // BtnBatal.requestFocus();
@@ -1792,7 +1823,7 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
 }//GEN-LAST:event_BtnPrintKeyPressed
 
     private void BtnAllActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnAllActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
+        if(isTabRalan()){
             CrDokter.setText("");
             CrPoli.setText("");
             TCari.setText("");
@@ -1824,8 +1855,8 @@ public class DlgDaftarPermintaanResep extends javax.swing.JDialog {
 }//GEN-LAST:event_BtnKeluarKeyPressed
 
     private void BtnTambahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnTambahActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getberi_obat()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -1984,8 +2015,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_TabRawatJalanMouseClicked
 
     private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnEditActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -2218,8 +2249,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnSeek6ActionPerformed
 
     private void BtnHapusActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnHapusActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getresep_dokter()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -2360,8 +2391,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_tbPermintaanStokKeyPressed
 
     private void BtnPenyerahanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPenyerahanActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getberi_obat()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -2428,8 +2459,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_ChkAccorActionPerformed
 
     private void BtnPemberianObatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPemberianObatActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getberi_obat()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -2550,8 +2581,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnPemberianObatActionPerformed
 
     private void BtnPiutangObatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPiutangObatActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -2638,8 +2669,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnPiutangObatActionPerformed
 
     private void BtnKonselingFarmasiActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnKonselingFarmasiActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -2726,8 +2757,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnKonselingFarmasiActionPerformed
 
     private void BtnRiwayatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnRiwayatActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getberi_obat()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -2826,8 +2857,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnRiwayatActionPerformed
 
     private void BtnInformasiObatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnInformasiObatActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -2912,8 +2943,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnInformasiObatActionPerformed
 
     private void BtnSEPBPJSActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnSEPBPJSActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -2942,8 +2973,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     private void BtnObat23HariBPJSActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnObat23HariBPJSActionPerformed
         if(!AKTIF_APOL){
             JOptionPane.showMessageDialog(null,"Fitur Apotek Online BPJS belum diaktifkan (AKTIFKANAPOTEKONLINEBPJS di database.xml)...!!!!");
-        }else if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        }else if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -3068,8 +3099,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnObat23HariBPJSActionPerformed
 
     private void BtnResepLuarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnResepLuarActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -3156,8 +3187,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnResepLuarActionPerformed
 
     private void BtnResepAwalActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnResepAwalActionPerformed
-         if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+         if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -3395,8 +3426,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnResepAwalActionPerformed
 
     private void CetakResepObatActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_CetakResepObatActionPerformed
-         if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+         if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -3793,8 +3824,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_CetakResepObatActionPerformed
 
     private void BtnTelaahActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnTelaahActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(akses.getberi_obat()==true){
                     if(tabMode.getRowCount()==0){
                         JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -3897,8 +3928,8 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_BtnTelaahKeyPressed
 
     private void CetakTelaahResepActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_CetakTelaahResepActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0){
-            if(TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()){
+            if(isTabResep()){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
                     TCari.requestFocus();
@@ -4042,7 +4073,7 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }//GEN-LAST:event_ResetDoubleValidasiActionPerformed
 
     private void BtnPiutangObatKaryawanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_BtnPiutangObatKaryawanActionPerformed
-        if(TabPilihRawat.getSelectedIndex()==0&&TabRawatJalan.getSelectedIndex()==0){
+        if(isTabRalan()&&isTabResep()){
             if(akses.getberi_obat()==true){
                 if(tabMode.getRowCount()==0){
                     JOptionPane.showMessageDialog(null,"Maaf, data sudah habis...!!!!");
@@ -4172,6 +4203,19 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
         blmvalidasi = 0;
         try{  
             semua=CrDokter.getText().trim().equals("")&&CrPoli.getText().trim().equals("")&&TCari.getText().trim().equals("");
+            // RSPW: tab Resep Iterasi BPJS hanya resep iterasi; yang belum diserahkan selalu tampil, yang sudah diserahkan sesuai periode
+            boolean iterasi=isTabIterasi();
+            // hanya resep Iterasi Ke 1/2 (permintaan_resep_iterasi_bpjs + side_db.resep_obat_iterasi); resep awal tetap di tab Rawat Jalan
+            String joiniterasi=iterasi?
+                "INNER JOIN (select permintaan_resep_iterasi_bpjs.no_resep from permintaan_resep_iterasi_bpjs union "+
+                "select resep_obat_iterasi.no_resep from side_db.resep_obat_iterasi) AS daftar_iterasi ON daftar_iterasi.no_resep=resep_obat.no_resep \n"+
+                JOIN_ITERASI:JOIN_ITERASI;
+            String filtertanggal=iterasi?
+                "(resep_obat.tgl_penyerahan='0000-00-00' or resep_obat.tgl_penyerahan between ? and ?) ":
+                "resep_obat.tgl_peresepan between ? and ? ";
+            String urutan=iterasi?
+                " order by resep_obat.tgl_penyerahan<>'0000-00-00',resep_obat.tgl_peresepan,resep_obat.jam_peresepan":
+                " order by resep_obat.tgl_peresepan desc,resep_obat.jam_peresepan desc";
             if(DEPOAKTIFOBAT.equals("")){
                 ps=koneksi.prepareStatement("select resep_obat.no_resep,resep_obat.tgl_peresepan,resep_obat.jam_peresepan, resep_obat.status as st,\n" +
                         "resep_obat.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,resep_obat.kd_dokter,dokter.nm_dokter,\n" +
@@ -4192,12 +4236,12 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                         "left JOIN telaah_farmasi ON telaah_farmasi.no_resep = resep_obat.no_resep \n" +
                         "LEFT JOIN ( SELECT *  FROM penjab_reg  WHERE `order` = 2 ) AS penjab_reg ON penjab_reg.no_rawat = reg_periksa.no_rawat\n" +
                         "LEFT JOIN penjab AS penjab_cara_bayar2 ON penjab_reg.kd_pj = penjab_cara_bayar2.kd_pj\n" +
-                        JOIN_ITERASI+
-                        "where resep_obat.tgl_peresepan<>'0000-00-00' and resep_obat.status='ralan' and resep_obat.tgl_peresepan BETWEEN ? and ? "+
+                        joiniterasi+
+                        "where resep_obat.tgl_peresepan<>'0000-00-00' and resep_obat.status='ralan' and "+filtertanggal+
                         (semua?"":"and dokter.nm_dokter like ? and poliklinik.nm_poli like ? and "+
                         "(resep_obat.no_resep like ? or resep_obat.no_rawat like ? or "+
                         "pasien.no_rkm_medis like ? or pasien.nm_pasien like ? or "+
-                        "dokter.nm_dokter like ? or penjab.png_jawab like ?)")+" order by resep_obat.tgl_peresepan desc,resep_obat.jam_peresepan desc");
+                        "dokter.nm_dokter like ? or penjab.png_jawab like ?)")+urutan);
             }else{
                 ps=koneksi.prepareStatement("select resep_obat.no_resep,resep_obat.tgl_peresepan,resep_obat.jam_peresepan, resep_obat.status as st,\n" +
                         "resep_obat.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,resep_obat.kd_dokter,dokter.nm_dokter,\n" +
@@ -4218,13 +4262,13 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                         "left JOIN telaah_farmasi ON telaah_farmasi.no_resep = resep_obat.no_resep \n" +
                         "LEFT JOIN ( SELECT *  FROM penjab_reg  WHERE `order` = 2 ) AS penjab_reg ON penjab_reg.no_rawat = reg_periksa.no_rawat\n" +
                         "LEFT JOIN penjab AS penjab_cara_bayar2 ON penjab_reg.kd_pj = penjab_cara_bayar2.kd_pj "+
-                        JOIN_ITERASI+
+                        joiniterasi+
                         "inner join set_depo_ralan on set_depo_ralan.kd_poli=reg_periksa.kd_poli \n" +
-                        " where set_depo_ralan.kd_bangsal='"+DEPOAKTIFOBAT+"' and resep_obat.tgl_peresepan<>'0000-00-00' and resep_obat.status='ralan' and resep_obat.tgl_peresepan between ? and ? "+
+                        " where set_depo_ralan.kd_bangsal='"+DEPOAKTIFOBAT+"' and resep_obat.tgl_peresepan<>'0000-00-00' and resep_obat.status='ralan' and "+filtertanggal+
                         (semua?"":"and dokter.nm_dokter like ? and poliklinik.nm_poli like ? and "+
                         "(resep_obat.no_resep like ? or resep_obat.no_rawat like ? or "+
                         "pasien.no_rkm_medis like ? or pasien.nm_pasien like ? or "+
-                        "dokter.nm_dokter like ? or penjab.png_jawab like ?)")+" order by resep_obat.tgl_peresepan desc,resep_obat.jam_peresepan desc");
+                        "dokter.nm_dokter like ? or penjab.png_jawab like ?)")+urutan);
             }
                 
             try{
@@ -4243,12 +4287,13 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                 rs=ps.executeQuery();
                 if(cmbStatus.getSelectedItem().toString().equals("Semua")){
                     while(rs.next()){
+                        String[] jadwal=iterasi?jadwalIterasi(rs):new String[]{"",""};
                         tabMode.addRow(new String[]{
                             rs.getString("no_resep"),rs.getString("tgl_peresepan"),rs.getString("jam_peresepan"),rs.getString("no_rawat"),
                             rs.getString("no_rkm_medis"),rs.getString("nm_pasien"),rs.getString("nm_dokter"),rs.getString("telaah_status"),rs.getString("status"),
                             rs.getString("kd_dokter"),rs.getString("nm_poli"),rs.getString("kd_poli"),rs.getString("png_jawab") + rs.getString("cara_bayar2"),
                             rs.getString("tgl_perawatan"),rs.getString("jam"),rs.getString("tgl_penyerahan"),rs.getString("jam_penyerahan"),
-                            modif.WarnaTableIterasi.teks(rs.getString("iter_resep"),rs.getString("status_iter"))
+                            modif.WarnaTableIterasi.teks(rs.getString("iter_resep"),rs.getString("status_iter")),jadwal[0],jadwal[1]
                         });
                         
                         if (rs.getString("tgl_perawatan").equals("")) {
@@ -4258,12 +4303,13 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
                 }else{
                     while(rs.next()){
                         if(rs.getString("status").equals(cmbStatus.getSelectedItem().toString())){
+                            String[] jadwal=iterasi?jadwalIterasi(rs):new String[]{"",""};
                             tabMode.addRow(new String[]{
                                 rs.getString("no_resep"),rs.getString("tgl_peresepan"),rs.getString("jam_peresepan"),rs.getString("no_rawat"),
                                 rs.getString("no_rkm_medis"),rs.getString("nm_pasien"),rs.getString("nm_dokter"),rs.getString("telaah_status"),rs.getString("status"),
                                 rs.getString("kd_dokter"),rs.getString("nm_poli"),rs.getString("kd_poli"),rs.getString("png_jawab") + rs.getString("cara_bayar2"),
                                 rs.getString("tgl_perawatan"),rs.getString("jam"),rs.getString("tgl_penyerahan"),rs.getString("jam_penyerahan"),
-                            modif.WarnaTableIterasi.teks(rs.getString("iter_resep"),rs.getString("status_iter"))
+                                modif.WarnaTableIterasi.teks(rs.getString("iter_resep"),rs.getString("status_iter")),jadwal[0],jadwal[1]
                             });
                             
                             if (rs.getString("tgl_perawatan").equals("")) {
@@ -4288,6 +4334,58 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
         }catch(SQLException e){
             System.out.println("Notifikasi : "+e);
         }        
+    }
+
+    /** Cetak Bukti Antrian Iterasi Obat untuk resep iterasi yang dipilih, atau semua resep iterasi milik resep awal yang dipilih. */
+    private void cetakBuktiIterasi(){
+        if(!isTabRalan()||!isTabResep()||NoResep.equals("")){
+            JOptionPane.showMessageDialog(null,"Maaf, silahkan pilih resep di tab Rawat Jalan atau Resep Iterasi BPJS terlebih dahulu..!!");
+            return;
+        }
+        java.util.List<String> daftar=new java.util.ArrayList<>();
+        if(modif.ResepIterasiBPJS.isIterasi(NoResep)){
+            daftar.add(NoResep);
+        }else{
+            try {
+                ps=koneksi.prepareStatement("select iterasi.no_resep from "+modif.ResepIterasiBPJS.DAFTAR+" as iterasi "+
+                    "inner join resep_obat on resep_obat.no_resep=iterasi.no_resep where iterasi.no_resep_awal=? order by iterasi.status_iter");
+                try {
+                    ps.setString(1,NoResep);
+                    rs=ps.executeQuery();
+                    while(rs.next()){
+                        daftar.add(rs.getString(1));
+                    }
+                } finally {
+                    if(rs!=null){
+                        rs.close();
+                    }
+                    if(ps!=null){
+                        ps.close();
+                    }
+                }
+            } catch (Exception e) {
+                System.out.println("Notifikasi : "+e);
+            }
+        }
+        if(daftar.isEmpty()){
+            JOptionPane.showMessageDialog(null,"Resep "+NoResep+" bukan resep iterasi dan belum punya resep iterasi.");
+            return;
+        }
+        this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        for(String noresep:daftar){
+            modif.ResepIterasiOtomatis.cetakBukti(noresep);
+        }
+        this.setCursor(Cursor.getDefaultCursor());
+    }
+
+    /** Kolom Jatuh Tempo dan Keterangan Ambil satu baris resep iterasi. */
+    private String[] jadwalIterasi(ResultSet rs) throws SQLException{
+        if(!rs.getString("tgl_penyerahan").equals("")){
+            return new String[]{"","Sudah diserahkan"};
+        }else if(!rs.getString("tgl_perawatan").equals("")){
+            return new String[]{"","Sudah divalidasi"};
+        }
+        return modif.ResepIterasiBPJS.jadwalAmbil(rs.getString("no_resep"),rs.getString("status_iter"));
     }
 
     public void emptTeks() {
@@ -4841,7 +4939,7 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }
     
     public void pilihTab(){
-        if(TabPilihRawat.getSelectedIndex()==0){
+        if(isTabRalan()){
             pilihRalan();
         }else if(TabPilihRawat.getSelectedIndex()==1){
             pilihRanap();
@@ -4849,10 +4947,51 @@ private void KdKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TKdKey
     }
     
     public void pilihRalan(){
-        if(TabRawatJalan.getSelectedIndex()==0){
+        // tab Rawat Jalan dan Resep Iterasi BPJS memakai tabel tbResepRalan yang sama agar semua tombol berlaku sama
+        boolean iterasi=isTabIterasi();
+        widget.ScrollPane tujuan=iterasi?scrollIterasi:scrollPane1;
+        if(tbResepRalan.getParent()==null||tbResepRalan.getParent().getParent()!=tujuan){
+            tujuan.setViewportView(tbResepRalan);
+            // panel filter dokter/poli rawat jalan ikut dipindah
+            (iterasi?frameIterasi:internalFrame2).add(panelGlass8,java.awt.BorderLayout.PAGE_END);
+            aturKolomJadwalIterasi(iterasi);
+            TeksKosong();
+            internalFrame2.revalidate();
+            internalFrame2.repaint();
+            if(frameIterasi!=null){
+                frameIterasi.revalidate();
+                frameIterasi.repaint();
+            }
+        }
+        if(isTabResep()){
             tampil();
         }else if(TabRawatJalan.getSelectedIndex()==1){
             tampil2();
+        }
+    }
+
+    /** Tab Rawat Jalan atau Resep Iterasi BPJS (resep iterasi selalu rawat jalan). */
+    private boolean isTabRalan(){
+        return TabPilihRawat.getSelectedIndex()==0||isTabIterasi();
+    }
+
+    /** Tab Resep Rawat Jalan atau Resep Iterasi BPJS (keduanya memakai tbResepRalan/tabMode). */
+    private boolean isTabResep(){
+        return TabRawatJalan.getSelectedIndex()==0||isTabIterasi();
+    }
+
+    private boolean isTabIterasi(){
+        return frameIterasi!=null&&TabPilihRawat.getSelectedIndex()==TAB_ITERASI;
+    }
+
+    /** Kolom Jatuh Tempo dan Keterangan Ambil hanya tampil di tab Resep Iterasi BPJS. */
+    private void aturKolomJadwalIterasi(boolean tampilkan){
+        int[][] lebar={{18,85},{19,170}};
+        for(int[] kolom:lebar){
+            TableColumn column=tbResepRalan.getColumnModel().getColumn(kolom[0]);
+            column.setMinWidth(tampilkan?15:0);
+            column.setMaxWidth(tampilkan?Integer.MAX_VALUE:0);
+            column.setPreferredWidth(tampilkan?kolom[1]:0);
         }
     }
     

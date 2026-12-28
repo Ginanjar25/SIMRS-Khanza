@@ -1658,6 +1658,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         Diagnosa.setText("");
         TanggalSurat.setDate(new Date());
         NoSurat.setText("");
+        modif.BatasTanggalRujukan.hapus(TanggalKontrol);
         TanggalKontrol.setDate(new Date());
         KdDokter.setText("");
         NmDokter.setText("");
@@ -1682,7 +1683,23 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             KdPoli.setText(tbObat.getValueAt(tbObat.getSelectedRow(),13).toString());
             NmPoli.setText(tbObat.getValueAt(tbObat.getSelectedRow(),14).toString());
             Valid.SetTgl(TanggalSurat,tbObat.getValueAt(tbObat.getSelectedRow(),8).toString());
+            modif.BatasTanggalRujukan.hapus(TanggalKontrol);
             Valid.SetTgl(TanggalKontrol,tbObat.getValueAt(tbObat.getSelectedRow(),10).toString());
+            aturBatasTanggalKontrol();
+        }
+    }
+
+    /**
+     * RSPW: Tgl Rencana Kontrol SKDP dari SEP rawat jalan tidak bisa melewati masa berlaku rujukan SEP
+     * (tgl rujukan + 89 hari). Tidak untuk SKDP dari SEP rawat inap dan SEP kontrol post ranap.
+     */
+    private void aturBatasTanggalKontrol(){
+        modif.BatasTanggalRujukan.hapus(TanggalKontrol);
+        if(!NoSEP.getText().trim().equals("")){
+            Date akhir=modif.BatasTanggalRujukan.akhirRujukanSep(NoSEP.getText());
+            if(akhir!=null){
+                modif.BatasTanggalRujukan.pasang(TanggalKontrol,null,akhir);
+            }
         }
     }
     
@@ -1700,6 +1717,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         isForm();
         tampil();
         CheckLockSkdp();
+        aturBatasTanggalKontrol();
     }
     
     

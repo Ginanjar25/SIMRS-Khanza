@@ -1799,6 +1799,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                     ChkJln.setSelected(true);
                     
                     if(sukses==true){
+                        // RSPW: resep awal Iterasi 1x/2x -> resep iterasi BPJS dibuat otomatis dan bukti antrian dicetak
+                        modif.ResepIterasiOtomatis.setelahValidasi(noresep);
                         if(ChkNoResep.isSelected()==true){
                             DlgResepObat resep=new DlgResepObat(null,false);
                             resep.setSize(internalFrame1.getWidth(),internalFrame1.getHeight());

@@ -92,6 +92,8 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
     private BPJSCekReferensiKabupaten kabupaten=new BPJSCekReferensiKabupaten(null,false);
     private BPJSCekReferensiKecamatan kecamatan=new BPJSCekReferensiKecamatan(null,false);
     private BPJSCekRiwayatRujukanTerakhir rujukanterakhir=new BPJSCekRiwayatRujukanTerakhir(null,false);
+    /** RSPW: true bila Tgl Rujukan berasal dari rujukan untuk SEP baru, Tgl SEP dibatasi masa berlaku rujukan. */
+    private boolean batasRujukan=false;
     private EklaimBridgingAPI eklaimApi = new EklaimBridgingAPI();
     private String prb="",no_peserta="",link="",ADDANTRIANAPIMOBILEJKN="no",requestJson,URL="",query="",utc="",user="",kddokter="",tglkkl="0000-00-00",penunjang="",kodedokterreg="",kodepolireg="",
             jammulai="",jamselesai="",datajam="",jeniskunjungan="",hari="",nomorreg="",respon="200", status="";
@@ -623,6 +625,8 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
             public void keyReleased(KeyEvent e) {}
         }); 
         
+        TanggalRujuk.addItemListener(e -> aturBatasTanggalSEP());
+
         rujukanterakhir.addWindowListener(new WindowListener() {
             @Override
             public void windowOpened(WindowEvent e) {}
@@ -638,8 +642,10 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
                     NmPoli.setText(rujukanterakhir.getTable().getValueAt(rujukanterakhir.getTable().getSelectedRow(),4).toString());
                     KdPpkRujukan.setText(rujukanterakhir.getTable().getValueAt(rujukanterakhir.getTable().getSelectedRow(),6).toString());
                     NmPpkRujukan.setText(rujukanterakhir.getTable().getValueAt(rujukanterakhir.getTable().getSelectedRow(),7).toString());
+                    batasRujukan=true;
                     Valid.SetTgl(TanggalRujuk,rujukanterakhir.getTable().getValueAt(rujukanterakhir.getTable().getSelectedRow(),5).toString());
-                    Catatan.requestFocus();               
+                    aturBatasTanggalSEP();
+                    Catatan.requestFocus();             
                 }  
             }
             @Override
@@ -4145,7 +4151,9 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
                                 KdPenyakit.setText(response.path("diagnosa").path("kode").asText());
                                 NmPenyakit.setText(response.path("diagnosa").path("nama").asText());
                                 NoRujukan.setText(response.path("noKunjungan").asText());
+                                batasRujukan=true;
                                 Valid.SetTgl(TanggalRujuk, response.path("tglKunjungan").asText());
+                                aturBatasTanggalSEP();
                                 kd_poli_rujukan = response.path("poliRujukan").path("kode").asText();
                                 nm_poli_rujukan = response.path("poliRujukan").path("nama").asText();
                                 nomor_rujukan = response.path("noKunjungan").asText();
@@ -4690,7 +4698,25 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
             PenanggungJawab.setText("");
             btnDPJPLayanan.setEnabled(true);
         }
+        aturBatasTanggalSEP();
     }//GEN-LAST:event_JenisPelayananItemStateChanged
+
+    /**
+     * RSPW: Tgl SEP rawat jalan hanya bisa dipilih dari Tgl Rujukan s/d masa berlaku rujukan (+89 hari).
+     * Aktif bila rujukan dipilih untuk SEP baru (rujukan terakhir, cek rujukan peserta, SEP kontrol dari SKDP).
+     * Tidak untuk SEP rawat inap, SEP kontrol post ranap, dan SEP yang dibuka dari tabel.
+     */
+    private void aturBatasTanggalSEP(){
+        if(TanggalSEP==null||TanggalRujuk==null){
+            return;
+        }
+        Date tglrujukan=modif.BatasTanggalRujukan.tanggalTerisi(TanggalRujuk);
+        if(batasRujukan&&JenisPelayanan.getSelectedIndex()==1&&tglrujukan!=null){
+            modif.BatasTanggalRujukan.pasang(TanggalSEP,tglrujukan,modif.BatasTanggalRujukan.akhirMasaBerlaku(tglrujukan));
+        }else{
+            modif.BatasTanggalRujukan.hapus(TanggalSEP);
+        }
+    }
 
     private void AsalRujukanKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_AsalRujukanKeyPressed
         Valid.pindah(evt, TanggalSEP,NoSKDP);
@@ -5200,7 +5226,9 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
                     KdDPJP.setText(response.path("kontrol").path("kdDokter").asText());
                     NmDPJP.setText(response.path("kontrol").path("nmDokter").asText());
                     NoSKDP.setText(response.path("kontrol").path("noSurat").asText());
-                    
+
+                    batasRujukan=false;
+                    modif.BatasTanggalRujukan.hapus(TanggalSEP);
                     Valid.SetTgl(TanggalSEP,response.path("tglSep").asText());
                     
                     String jkn = Sequel.cariIsi("select status from referensi_mobilejkn_bpjs where no_rawat=?", TNoRw.getText());
@@ -6273,7 +6301,9 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
 
                                 String kdPpkRjkn = Sequel.cariIsi("SELECT bse.kdppkrujukan FROM bridging_sep bse WHERE bse.no_sep =? ", sepRjl);
                                 String nmPpkRjkn = Sequel.cariIsi("SELECT bse.nmppkrujukan FROM bridging_sep bse WHERE bse.no_sep =? ", sepRjl);
+                                batasRujukan=true;
                                 TanggalRujuk.setSelectedItem(tglSurkon);
+                                aturBatasTanggalSEP();
                                 NoRujukan.setText(noRujukan);
                                 KdPenyakit.setText(kdIcd);
                                 NmPenyakit.setText(mmIcd);
@@ -6305,6 +6335,7 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
                                     String NmIcd = Sequel.cariIsi("SELECT TRIM(SUBSTRING_INDEX(bse.nmdiagnosaawal, '-', -1)) FROM bridging_sep bse WHERE bse.no_sep =? ", SepRanap);
                                     KdPenyakit.setText(KdIcd);
                                     NmPenyakit.setText(NmIcd);
+                                    batasRujukan=false;
                                     TanggalRujuk.setSelectedItem(TglSurkon);
                                     NoRujukan.setText(SepRanap);
                                     NoSKDP.setText(SurkonRanap);
@@ -6856,6 +6887,8 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
     private void emptTeks(){
         TNoRw.setText("");
         TPasien.setText("");
+        batasRujukan=false;
+        modif.BatasTanggalRujukan.hapus(TanggalSEP);
         TanggalSEP.setDate(new Date());
         TanggalRujuk.setDate(new Date());
         TglLahir.setText("");
@@ -7048,6 +7081,8 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
             KdDPJPLayanan.setText(tbDataSEP.getValueAt(tbDataSEP.getSelectedRow(),50).toString());
             NmDPJPLayanan.setText(tbDataSEP.getValueAt(tbDataSEP.getSelectedRow(),51).toString());
             
+            batasRujukan=false;
+            modif.BatasTanggalRujukan.hapus(TanggalSEP);
             Valid.SetTgl(TanggalSEP,tbDataSEP.getValueAt(tbDataSEP.getSelectedRow(),4).toString());
             Valid.SetTgl(TanggalRujuk,tbDataSEP.getValueAt(tbDataSEP.getSelectedRow(),5).toString());            
             Valid.SetTgl(TanggalKKL,tbDataSEP.getValueAt(tbDataSEP.getSelectedRow(),33).toString());            
@@ -7105,6 +7140,8 @@ public final class BPJSDataSEP extends javax.swing.JDialog {
             KdDPJPLayanan.setText(tbDataSEPInternal.getValueAt(tbDataSEPInternal.getSelectedRow(),50).toString());
             NmDPJPLayanan.setText(tbDataSEPInternal.getValueAt(tbDataSEPInternal.getSelectedRow(),51).toString());
             
+            batasRujukan=false;
+            modif.BatasTanggalRujukan.hapus(TanggalSEP);
             Valid.SetTgl(TanggalSEP,tbDataSEPInternal.getValueAt(tbDataSEPInternal.getSelectedRow(),4).toString());
             Valid.SetTgl(TanggalRujuk,tbDataSEPInternal.getValueAt(tbDataSEPInternal.getSelectedRow(),5).toString());            
             Valid.SetTgl(TanggalKKL,tbDataSEPInternal.getValueAt(tbDataSEPInternal.getSelectedRow(),33).toString());            
