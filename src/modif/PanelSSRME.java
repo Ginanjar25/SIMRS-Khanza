@@ -667,9 +667,15 @@ public class PanelSSRME extends JPanel {
      * lagi (form ditutup/dibuka), pembaruan skala DPI yang masih antre untuk scene lama melempar
      * NullPointerException "sceneState". Tidak berpengaruh ke tampilan, jadi khusus error itu tidak diteruskan
      * ke Global Error Handler (yang juga menyimpan log ke database). Error lain tetap diteruskan.
-     * Harus dipanggil di thread JavaFX.
+     * Harus dipanggil di thread JavaFX. Dipakai juga oleh modif.BerkasKlaimWeb, hanya terpasang sekali.
      */
-    private static void pasangPenanganErrorFx(){
+    private static boolean penanganFxTerpasang=false;
+
+    static void pasangPenanganErrorFx(){
+        if(penanganFxTerpasang){
+            return;
+        }
+        penanganFxTerpasang=true;
         final Thread threadFx=Thread.currentThread();
         final Thread.UncaughtExceptionHandler penangan=threadFx.getUncaughtExceptionHandler();
         threadFx.setUncaughtExceptionHandler((t,e)->{

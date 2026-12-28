@@ -223,6 +223,7 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
         super(parent, modal);
         initComponents();
         initRawatJalan();
+        pasangTombolBerkasKlaim();
 
         this.setLocation(8,1);
         setSize(885,674);
@@ -6268,6 +6269,32 @@ public final class DlgRawatJalan extends javax.swing.JDialog {
         }
     }
     
+    /**
+     * Tombol Berkas Klaim BPJS (web casemix) di bawah tombol Akses RME SATUSEHAT, dipasang di luar
+     * initComponents.
+     */
+    private void pasangTombolBerkasKlaim(){
+        widget.Button btnBerkasKlaim=new widget.Button();
+        btnBerkasKlaim.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/inbox.png")));
+        btnBerkasKlaim.setText("Summary");
+        btnBerkasKlaim.setToolTipText("Berkas klaim BPJS rawat jalan dari aplikasi web casemix");
+        btnBerkasKlaim.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        btnBerkasKlaim.setName("btnBerkasKlaim");
+        btnBerkasKlaim.addActionListener(e->{
+            if(TNoRw.getText().trim().equals("")||TPasien.getText().trim().equals("")){
+                Valid.textKosong(TNoRw,"No.Rawat");
+            }else{
+                modif.BerkasKlaimWeb berkas=new modif.BerkasKlaimWeb(null,false);
+                berkas.setSize(internalFrame1.getWidth()-20,internalFrame1.getHeight()-20);
+                berkas.setLocationRelativeTo(internalFrame1);
+                berkas.setVisible(true);
+                berkas.setNoRawat(TNoRw.getText());
+            }
+        });
+        panelGlass12.add(btnBerkasKlaim);
+        btnBerkasKlaim.setBounds(1150,40,190,22);
+    }
+
     private void btnSSRMEActionPerformed(java.awt.event.ActionEvent evt) {
         if(TNoRw.getText().trim().equals("")||TPasien.getText().trim().equals("")){
             Valid.textKosong(TNoRw,"No.Rawat");

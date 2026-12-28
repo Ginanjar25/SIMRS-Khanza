@@ -1232,6 +1232,28 @@ public class koneksiDB {
         }
     }
 
+    /** Alamat aplikasi web casemix, mis. http://khanza.local (entry URLBERKASKLAIMWEB, tidak dienkripsi). */
+    public static String URLBERKASKLAIMWEB(){
+        try{
+            prop.loadFromXML(new FileInputStream("setting/database.xml"));
+            var=prop.getProperty("URLBERKASKLAIMWEB","");
+        }catch(Exception e){
+            var="";
+        }
+        return var==null?"":var.trim().replaceAll("/+$","");
+    }
+
+    /** Kunci tanda tangan link berkas klaim, sama dengan KHANZA_LINK_KEY di .env web casemix (entry KUNCIBERKASKLAIMWEB, dienkripsi EnkripsiAES). */
+    public static String KUNCIBERKASKLAIMWEB(){
+        try{
+            prop.loadFromXML(new FileInputStream("setting/database.xml"));
+            var=EnkripsiAES.decrypt(prop.getProperty("KUNCIBERKASKLAIMWEB"));
+        }catch(Exception e){
+            var="";
+        }
+        return var==null?"":var;
+    }
+
     /** true bila fitur Rujukan SATUSEHAT diaktifkan (entry AKTIFKANRUJUKANSATUSEHAT = yes di database.xml). Bila entry tidak ada, fitur nonaktif. */
     public static boolean AKTIFKANRUJUKANSATUSEHAT(){
         try{

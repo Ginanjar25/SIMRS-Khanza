@@ -306,6 +306,26 @@ public final class DlgKasirRalan extends javax.swing.JDialog {
         });
         panelGlass8.add(btnAntreanDokter);
 
+        // Tombol "Summary" (berkas klaim BPJS dari web casemix) di sebelah Antrean Dokter, sama dengan tombol di Rawat Jalan.
+        widget.Button btnSummary=new widget.Button();
+        btnSummary.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/inbox.png")));
+        btnSummary.setText("Summary");
+        btnSummary.setToolTipText("Berkas klaim BPJS rawat jalan pasien terpilih dari aplikasi web casemix");
+        btnSummary.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        btnSummary.setName("btnSummary");
+        btnSummary.addActionListener(e->{
+            if(TNoRw.getText().trim().equals("")){
+                Valid.textKosong(TNoRw,"No.Rawat");
+            }else{
+                modif.BerkasKlaimWeb berkas=new modif.BerkasKlaimWeb(null,false);
+                berkas.setSize(internalFrame1.getWidth()-20,internalFrame1.getHeight()-20);
+                berkas.setLocationRelativeTo(internalFrame1);
+                berkas.setVisible(true);
+                berkas.setNoRawat(TNoRw.getText());
+            }
+        });
+        panelGlass8.add(btnSummary);
+
         tbKasirRalan.setPreferredScrollableViewportSize(new Dimension(800,800));
         tbKasirRalan.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
 

@@ -239,6 +239,7 @@ public class DlgKamarInap extends javax.swing.JDialog {
         initComponents();
         initKamarInap();
         initNoSEP();
+        pasangTombolSummary();
         tabMode=new DefaultTableModel(null,new Object[]{
             "No.Rawat","Nomer RM","Nama Pasien","Alamat Pasien","Penanggung Jawab","Hubungan P.J.","Jenis Bayar","Kamar","Tarif Kamar",
             "Diagnosa Awal","Diagnosa Akhir","Tgl.Masuk","Jam Masuk","Tgl.Keluar","Jam Keluar",
@@ -19129,6 +19130,31 @@ public class DlgKamarInap extends javax.swing.JDialog {
         int idx=panelGlass9.getComponentZOrder(TPasienCari)+1;
         panelGlass9.add(jLabelNoSEP,idx);
         panelGlass9.add(TNoSEPCari,idx+1);
+    }
+
+    /**
+     * Tombol Summary (berkas klaim BPJS ranap dari web casemix) di sebelah tombol kaca pembesar, dipasang di luar
+     * initComponents.
+     */
+    private void pasangTombolSummary(){
+        widget.Button btnSummary=new widget.Button();
+        btnSummary.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/inbox.png")));
+        btnSummary.setText("Summary");
+        btnSummary.setToolTipText("Berkas klaim BPJS rawat inap pasien terpilih dari aplikasi web casemix");
+        btnSummary.setName("btnSummary");
+        btnSummary.setPreferredSize(new java.awt.Dimension(130,23));
+        btnSummary.addActionListener(e->{
+            if(norawat.getText().trim().equals("")){
+                Valid.textKosong(TCari,"No.Rawat");
+            }else{
+                modif.BerkasKlaimWeb berkas=new modif.BerkasKlaimWeb(null,false);
+                berkas.setSize(internalFrame1.getWidth()-20,internalFrame1.getHeight()-20);
+                berkas.setLocationRelativeTo(internalFrame1);
+                berkas.setVisible(true);
+                berkas.setNoRawatRanap(norawat.getText());
+            }
+        });
+        panelGlass11.add(btnSummary);
     }
 
     /** Menu klik kanan Bridging > "Rujukan Pasien SATUSEHAT" (modif.DlgRujukanSatuSehat), tampil bila AKTIFKANRUJUKANSATUSEHAT = yes di setting/database.xml. */

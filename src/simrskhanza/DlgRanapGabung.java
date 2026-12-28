@@ -53,6 +53,7 @@ import modif.DlgPendaftaranBayi;
  */
 public class DlgRanapGabung extends javax.swing.JDialog {
     private final DefaultTableModel tabMode;
+    private final modif.IndikatorBayiGabung indikatorBayi = new modif.IndikatorBayiGabung();
     private Connection koneksi=koneksiDB.condb();
     private sekuel Sequel=new sekuel();
     private validasi Valid=new validasi();
@@ -111,6 +112,14 @@ public class DlgRanapGabung extends javax.swing.JDialog {
             }
         }
         tbObat.setDefaultRenderer(Object.class, new WarnaTable());
+        // baris status SATUSEHAT bayi terpilih (chip IHS & Encounter) dan menu kirim ulang, lihat modif.IndikatorBayiGabung
+        indikatorBayi.pasang(FormInput, 0, 250, this::tampil);
+        tbObat.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting() && tbObat.getSelectedRow() != -1) {
+                indikatorBayi.tampilkan(tbObat.getValueAt(tbObat.getSelectedRow(), 1).toString());
+            }
+        });
+        pasangMenuSatuSehat();
 
         TCari.setDocument(new batasInput((byte)100).getKata(TCari));
         
@@ -1314,6 +1323,8 @@ public class DlgRanapGabung extends javax.swing.JDialog {
                 javax.swing.JTextField[] fieldNoRM = {TNoRMBayi, TNoRMBayi2, TNoRMBayi3};
                 javax.swing.JTextField[] fieldNama = {TPasienBayi, TPasienBayi2, TPasienBayi3};
                 javax.swing.JComboBox[] cmbKelamin = {CmbJk, CmbJk2, CmbJk3};
+                // bayi yang tersimpan, dikirim IHS & Encounter SATUSEHAT-nya setelah simpan selesai {no_rawat, kelahiran ke}
+                java.util.List<String[]> bayiSatuSehat = new java.util.ArrayList<>();
 
                 for (int i = 0; i < fieldNoRM.length; i++) {
                     if (fieldNoRM[i].isVisible() && !fieldNoRM[i].getText().trim().isEmpty()) {
@@ -1404,6 +1415,7 @@ public class DlgRanapGabung extends javax.swing.JDialog {
                                         Sequel.menyimpan("ranap_gabung", "?,?,?", "Data Ranap Gabung", 3, new String[]{
                                             TNoRWIbu.getText(), NoRawatGabung.getText(), noRM
                                         });
+                                        bayiSatuSehat.add(new String[]{NoRawatGabung.getText(), String.valueOf(i + 1)});
 
                                         if (Sequel.cariInteger("select count(no_rkm_medis) from pendaftaran_bayi where no_rkm_medis=?", noRM) == 0) {
                                             Sequel.menyimpan("pendaftaran_bayi", "?,?,?,?,?,?,?,?", "Pendaftaran Bayi", 8, new String[]{
@@ -1463,11 +1475,14 @@ public class DlgRanapGabung extends javax.swing.JDialog {
                     }
                 }
                 BtnBatalActionPerformed(null);
+                modif.SatuSehatBayiGabung.proses(this, bayiSatuSehat, this::tampil);
         } else {
             //mengunakan rm yang sudah ada
             if (Sequel.cariInteger("select count(no_rm_bayi) from ranap_gabung where ranap_gabung.no_rm_bayi=? ", TNoRMBayi.getText()) > 0) {
                 JOptionPane.showMessageDialog(null, "Maaf, No. RM Bayi sudah di Ranap Gabung...!!!");
             } else {
+                // no_rawat bayi yang tersimpan, dikirim IHS & Encounter SATUSEHAT-nya setelah simpan selesai
+                String bayiSatuSehatLama = "";
                 try {
                     psibu = koneksi.prepareStatement("select no_reg,tgl_registrasi,jam_reg,kd_dokter,no_rkm_medis,kd_poli,p_jawab,"
                             + "almt_pj,hubunganpj,biaya_reg,stts,stts_daftar,status_lanjut,kd_pj from reg_periksa where no_rawat=?");
@@ -1519,6 +1534,7 @@ public class DlgRanapGabung extends javax.swing.JDialog {
                                 Sequel.menyimpan("ranap_gabung", "?,?,?", "Data Ranap Gabung", 3, new String[]{
                                     TNoRWIbu.getText(), NoRawatGabung.getText(), TNoRMBayi.getText()
                                 });
+                                bayiSatuSehatLama = NoRawatGabung.getText();
 
                                 String penjab2 = Sequel.cariIsi("SELECT CONCAT(penjab_reg.kd_pj, '-', penjab.png_jawab,'-', penjab_reg.no_kartu) AS penjab2 FROM reg_periksa\n"
                                         + "LEFT JOIN penjab_reg on penjab_reg.no_rawat = reg_periksa.no_rawat\n"
@@ -1567,6 +1583,9 @@ public class DlgRanapGabung extends javax.swing.JDialog {
                     tampil();
                 } catch (Exception e) {
                     System.out.println(e);
+                }
+                if (!bayiSatuSehatLama.equals("")) {
+                    modif.SatuSehatBayiGabung.proses(this, java.util.Collections.singletonList(new String[]{bayiSatuSehatLama, "1"}), this::tampil);
                 }
             }
         }
@@ -2155,9 +2174,38 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
         }catch(Exception e){
             System.out.println("Notifikasi : "+e);
         }        
+        // chip SATUSEHAT : bayi yang sedang tampil tetap dipakai bila masih ada di tabel, selain itu bayi pertama
+        String bayiTampil = "";
+        for (int baris = 0; baris < tabMode.getRowCount(); baris++) {
+            if (tabMode.getValueAt(baris, 1).toString().equals(indikatorBayi.getNoRawat())) {
+                bayiTampil = indikatorBayi.getNoRawat();
+            }
+        }
+        if (bayiTampil.equals("") && tabMode.getRowCount() > 0) {
+            bayiTampil = tabMode.getValueAt(0, 1).toString();
+        }
+        indikatorBayi.tampilkan(bayiTampil);
         LCount.setText(""+tabMode.getRowCount());
-        
-        
+    }
+
+    /** Menu klik kanan "Kirim SATUSEHAT Bayi" : kirim ulang IHS & Encounter bayi terpilih. */
+    private void pasangMenuSatuSehat() {
+        javax.swing.JMenuItem MnKirimSatuSehat = new javax.swing.JMenuItem();
+        MnKirimSatuSehat.setBackground(new java.awt.Color(255, 255, 254));
+        MnKirimSatuSehat.setFont(new java.awt.Font("Tahoma", 0, 11));
+        MnKirimSatuSehat.setForeground(java.awt.Color.darkGray);
+        MnKirimSatuSehat.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png")));
+        MnKirimSatuSehat.setText("Kirim SATUSEHAT Bayi (IHS & Encounter)");
+        MnKirimSatuSehat.setName("MnKirimSatuSehat");
+        MnKirimSatuSehat.setPreferredSize(new java.awt.Dimension(250, 28));
+        MnKirimSatuSehat.addActionListener(e -> {
+            if (tbObat.getSelectedRow() == -1) {
+                JOptionPane.showMessageDialog(null, "Maaf, silahkan pilih data bayi terlebih dahulu...!!!");
+            } else {
+                modif.SatuSehatBayiGabung.kirimManual(this, tbObat.getValueAt(tbObat.getSelectedRow(), 1).toString(), this::tampil);
+            }
+        });
+        jPopupMenu1.add(MnKirimSatuSehat);
     }
 
     private void getData() {
@@ -2311,16 +2359,19 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     
     private void aturTinggiPanel() {
         int yAyah;
+        // tinggi tambahan untuk baris status SATUSEHAT di bawah Pekerjaan Ayah (0 bila sakelar Encounter TPP mati)
+        int tinggiSatuSehat = indikatorBayi.tinggiBaris();
         if (TNoRMBayi3.isVisible()) {
-            PanelInput.setPreferredSize(new Dimension(WIDTH, 354));
+            PanelInput.setPreferredSize(new Dimension(WIDTH, 354 + tinggiSatuSehat));
             yAyah = 220;
         } else if (TNoRMBayi2.isVisible()) {
-            PanelInput.setPreferredSize(new Dimension(WIDTH, 314));
+            PanelInput.setPreferredSize(new Dimension(WIDTH, 314 + tinggiSatuSehat));
             yAyah = 190;
         } else {
-            PanelInput.setPreferredSize(new Dimension(WIDTH, 274));
+            PanelInput.setPreferredSize(new Dimension(WIDTH, 274 + tinggiSatuSehat));
             yAyah = 160;
         }
+        indikatorBayi.setLetak(0, yAyah + 90);
         // data ayah selalu di bawah baris No.RM bayi terakhir yang tampil
         LblNoKK.setLocation(LblNoKK.getX(), yAyah);
         NoKK.setLocation(NoKK.getX(), yAyah);

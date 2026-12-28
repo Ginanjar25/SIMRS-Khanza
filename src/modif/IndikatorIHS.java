@@ -31,8 +31,8 @@ import javax.swing.text.JTextComponent;
 /**
  * Status SATUSEHAT di form registrasi, dua chip : IHS pasien, dan Encounter bila registrasi hari ini dipilih.
  * Tombol yang diberikan ke pasang() dinonaktifkan selama Encounter belum terkirim (Bridging SEP tidak lagi
- * dikunci : di loket SEP dibuat sebelum cetak barcode). Chip hanya memeriksa, pengiriman dilakukan tombol
- * cetak barcode RM. Klik chip IHS yang bertanda panah untuk memperbaiki, klik chip lain
+ * dikunci : di loket SEP dibuat sebelum cetak barcode). Pasien ber-NIK yang belum ada di SATUSEHAT didaftarkan
+ * otomatis di latar; pengiriman Encounter dilakukan tombol cetak barcode RM. Klik chip IHS yang bertanda panah untuk memperbaiki, klik chip lain
  * untuk memeriksa ulang.
  */
 public class IndikatorIHS {
@@ -40,6 +40,10 @@ public class IndikatorIHS {
                                MERAH=new Color(217,48,37),ABU=new Color(140,140,140),BIRU=new Color(37,99,235);
     //status IHS pasien yang sedang tampil, dipakai untuk menentukan status Encounter
     private static final int IHS_DICEK=0,IHS_SIAP=1,IHS_BELUM=2,IHS_GANGGUAN=3;
+    //pendaftaran IHS otomatis, dipakai bersama form Registrasi dan IGD (hanya diakses di EDT) :
+    //No.RM yang sedang didaftarkan, dan sidik data pasien yang ditolak SATUSEHAT -> alasannya
+    private static final java.util.Set<String> SEDANG_DAFTAR=new java.util.HashSet<>();
+    private static final Map<String,String> DITOLAK=new HashMap<>();
     private final EncounterTPP encounter=new EncounterTPP();
     private final IhsPasienCache cacheIhs=new IhsPasienCache();
     private final PantauIgdIhs pantauIgd=new PantauIgdIhs();
@@ -234,7 +238,7 @@ public class IndikatorIHS {
         }
         String sebab;
         if(lampuPasienIni&&statusIhs==IHS_DICEK){
-            sebab="IHS pasien masih dicek ke SATUSEHAT. Tunggu sebentar sampai lampu IHS berubah, lalu klik Simpan lagi.";
+            sebab="IHS pasien masih dicek/didaftarkan ke SATUSEHAT. Tunggu sebentar sampai lampu IHS berubah, lalu klik Simpan lagi.";
         }else if(!nik.matches("\\d{16}")){
             sebab="NIK pasien kosong atau bukan 16 digit, sehingga IHS tidak bisa terbit.\nKlik lampu IHS (merah) untuk memperbaiki NIK.";
         }else{
@@ -352,8 +356,7 @@ public class IndikatorIHS {
                     String ihs=get();
                     cacheIhs.simpan(rm,ihs,nik,"",ihs.equals("")?IhsPasienCache.NO_PAT_IHS:IhsPasienCache.VERIFIED,IhsPasienCache.CARI_NIK);
                     if(ihs.equals("")){
-                        tampilIhs(IHS_BELUM,KUNING,"Belum ada IHS","klik untuk perbaiki",
-                                "NIK "+nik+" tidak ditemukan di SATUSEHAT. Klik untuk memperbaiki NIK atau mendaftarkan pasien.",true);
+                        daftarOtomatis(rm,nik,kunci);
                     }else{
                         tampilIhs(IHS_SIAP,HIJAU,"IHS Siap",ihs,"IHS "+ihs,false);
                     }
@@ -364,6 +367,120 @@ public class IndikatorIHS {
                 }
             }
         }.execute();
+    }
+
+    /**
+     * Pasien ber-NIK 16 digit yang belum ada di SATUSEHAT langsung didaftarkan di latar (POST /Patient) dengan
+     * nama, tgl lahir, jenis kelamin dan alamat pasien. Bila ditolak (mis. data tidak cocok Dukcapil, alamat tidak
+     * terpetakan) chip kuning menampilkan alasannya dan Perbaikan IHS dibuka seperti biasa; data yang sama tidak
+     * dicoba lagi sampai data pasien diubah.
+     */
+    private void daftarOtomatis(final String rm,final String nik,final String kunci){
+        final EncounterSatuSehat.PasienBaru p=new EncounterSatuSehat.PasienBaru();
+        final String[] wilayah;
+        try(PreparedStatement ps=koneksi.prepareStatement(
+                "select pasien.nm_pasien,ifnull(pasien.tgl_lahir,'') as tgl_lahir,pasien.jk,ifnull(pasien.alamat,'') as alamat,"
+                +"ifnull(propinsi.nm_prop,'') as nm_prop,ifnull(kabupaten.nm_kab,'') as nm_kab,ifnull(kecamatan.nm_kec,'') as nm_kec,ifnull(kelurahan.nm_kel,'') as nm_kel "
+                +"from pasien left join propinsi on propinsi.kd_prop=pasien.kd_prop left join kabupaten on kabupaten.kd_kab=pasien.kd_kab "
+                +"left join kecamatan on kecamatan.kd_kec=pasien.kd_kec left join kelurahan on kelurahan.kd_kel=pasien.kd_kel "
+                +"where pasien.no_rkm_medis=?")){
+            ps.setString(1,rm);
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next()){
+                    belumAdaIhs(nik,"");
+                    return;
+                }
+                p.nik=nik;
+                p.nama=rs.getString("nm_pasien");
+                p.tglLahir=rs.getString("tgl_lahir");
+                p.jk=rs.getString("jk");
+                p.alamat=rs.getString("alamat");
+                wilayah=new String[]{rs.getString("nm_prop"),rs.getString("nm_kab"),rs.getString("nm_kec"),rs.getString("nm_kel")};
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+            belumAdaIhs(nik,"");
+            return;
+        }
+        if(p.tglLahir.length()!=10){
+            belumAdaIhs(nik,"Tgl.Lahir pasien belum diisi.");
+            return;
+        }
+        //sidik data pasien : pendaftaran yang pernah ditolak tidak diulang sebelum datanya diperbaiki
+        final String sidik=nik+"|"+p.nama+"|"+p.tglLahir+"|"+p.jk+"|"+p.alamat+"|"+String.join("|",wilayah);
+        String alasan=DITOLAK.get(sidik);
+        if(alasan!=null){
+            belumAdaIhs(nik,alasan);
+            return;
+        }
+        if(!SEDANG_DAFTAR.add(rm)){
+            tampilIhs(IHS_DICEK,ABU,"Mendaftarkan IHS...","",
+                    "NIK belum terdaftar di SATUSEHAT, pasien sedang didaftarkan otomatis.",false);
+            return;
+        }
+        tampilIhs(IHS_DICEK,ABU,"Mendaftarkan IHS...","",
+                "NIK belum terdaftar di SATUSEHAT, pasien sedang didaftarkan otomatis.",false);
+        new SwingWorker<String,Void>() {
+            private boolean baru=false;
+            @Override
+            protected String doInBackground() throws Exception {
+                EncounterSatuSehat satuSehat=EncounterTPP.satuSehat();
+                //bisa sudah didaftarkan komputer lain sementara itu
+                String ihs=satuSehat.cariIhsPasien(nik);
+                if(!ihs.equals("")){
+                    return ihs;
+                }
+                String[] bps=WilayahIyem.kodeBps(wilayah[0],wilayah[1],wilayah[2],wilayah[3]);
+                String[] kode=(bps==null)?null:satuSehat.kodeKemendagri(bps);
+                if(kode==null){
+                    throw new EncounterSatuSehat.DataDitolak("Alamat pasien tidak ditemukan di referensi wilayah : "
+                            +wilayah[3]+", "+wilayah[2]+", "+wilayah[1]+", "+wilayah[0]+".");
+                }
+                p.kdProvinsi=kode[0];
+                p.kdKota=kode[1];
+                p.kdKecamatan=kode[2];
+                p.kdKelurahan=kode[3];
+                baru=true;
+                return satuSehat.daftarPasien(p);
+            }
+            @Override
+            protected void done() {
+                SEDANG_DAFTAR.remove(rm);
+                try{
+                    String ihs=get();
+                    cacheIhs.simpan(rm,ihs,nik,"",IhsPasienCache.VERIFIED,baru?IhsPasienCache.DAFTAR_RS:IhsPasienCache.CARI_NIK);
+                    System.out.println("IndikatorIHS: pasien "+rm+(baru?" didaftarkan otomatis":" sudah terdaftar")+", IHS "+ihs);
+                    if(kunci.equals(sedang)){
+                        tampilIhs(IHS_SIAP,HIJAU,"IHS Siap",ihs,"IHS "+ihs+(baru?" (didaftarkan otomatis)":""),false);
+                    }
+                    //form registrasi/IGD lain yang menampilkan pasien ini ikut diperbarui
+                    EncounterTPP.kabariSakelar();
+                }catch(Exception e){
+                    Throwable sebab=(e instanceof java.util.concurrent.ExecutionException)&&(e.getCause()!=null)?e.getCause():e;
+                    if(sebab instanceof EncounterSatuSehat.DataDitolak){
+                        DITOLAK.put(sidik,sebab.getMessage());
+                        System.out.println("IndikatorIHS: pendaftaran otomatis pasien "+rm+" ditolak : "+sebab.getMessage());
+                        if(kunci.equals(sedang)){
+                            belumAdaIhs(nik,sebab.getMessage());
+                        }
+                    }else{
+                        System.out.println("Notifikasi : "+sebab);
+                        if(kunci.equals(sedang)){
+                            tampilIhs(IHS_GANGGUAN,ABU,"IHS gagal didaftarkan","klik cek ulang",
+                                    "SATUSEHAT tidak terhubung saat mendaftarkan pasien. Klik untuk cek ulang.",false);
+                        }
+                    }
+                }
+            }
+        }.execute();
+    }
+
+    /** Chip kuning "Belum ada IHS", klik untuk Perbaikan IHS. @param alasan penolakan pendaftaran otomatis, kosong bila tidak ada. */
+    private void belumAdaIhs(String nik,String alasan){
+        tampilIhs(IHS_BELUM,KUNING,"Belum ada IHS","klik untuk perbaiki",
+                "NIK "+nik+" tidak ditemukan di SATUSEHAT"
+                +(alasan.equals("")?".":" dan pendaftaran otomatis ditolak : "+alasan)
+                +" Klik untuk memperbaiki NIK atau data pasien.",true);
     }
 
     /** @return registrasi hari ini milik pasien yang tampil, null bila cukup status IHS pasien. */
@@ -535,7 +652,8 @@ public class IndikatorIHS {
      * Chip/pil status : latar warna status yang dipudarkan, titik status, teks tebal, rincian tipis, dan
      * tanda panah bila bisa diklik untuk diperbaiki. Titik berdenyut selama proses berjalan.
      */
-    private static class Chip extends JLabel {
+    /** Dipakai juga modif.IndikatorBayiGabung (Ranap Gabung). */
+    static class Chip extends JLabel {
         private Color warna=ABU;
         private String rincian="";
         private boolean panah=false,disorot=false;

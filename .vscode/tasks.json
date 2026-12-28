@@ -1,0 +1,46 @@
+{
+    // Build & run SIMRS Khanza tanpa membuka NetBeans, memakai Ant bawaan NetBeans dan nbproject/build-impl.xml
+    // (target sama dengan menu NetBeans). Jalankan lewat Terminal > Run Task, atau Ctrl+Shift+B untuk Build.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Khanza: Build",
+            "detail": "Sama dengan Build di NetBeans (compile + dist/SIMRSKhanza.jar)",
+            "type": "process",
+            "command": "C:\\Program Files\\Apache NetBeans\\extide\\ant\\bin\\ant.bat",
+            "args": ["-f", "build.xml", "jar"],
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "clear": true }
+        },
+        {
+            "label": "Khanza: Clean and Build",
+            "detail": "Sama dengan Clean and Build di NetBeans (hapus build/ dan dist/, lalu build ulang)",
+            "type": "process",
+            "command": "C:\\Program Files\\Apache NetBeans\\extide\\ant\\bin\\ant.bat",
+            "args": ["-f", "build.xml", "clean", "jar"],
+            "group": "build",
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "clear": true }
+        },
+        {
+            "label": "Khanza: Run",
+            "detail": "Sama dengan Run di NetBeans (compile bila perlu, lalu jalankan simrskhanza.SIMRSKhanza)",
+            "type": "process",
+            "command": "C:\\Program Files\\Apache NetBeans\\extide\\ant\\bin\\ant.bat",
+            "args": ["-f", "build.xml", "run"],
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "clear": true }
+        },
+        {
+            "label": "Khanza: Compile",
+            "detail": "Hanya compile ke build/classes (cek error tanpa membuat jar)",
+            "type": "process",
+            "command": "C:\\Program Files\\Apache NetBeans\\extide\\ant\\bin\\ant.bat",
+            "args": ["-f", "build.xml", "compile"],
+            "group": "build",
+            "problemMatcher": [],
+            "presentation": { "panel": "dedicated", "clear": true }
+        }
+    ]
+}

@@ -77,6 +77,8 @@ public class EncounterTPP {
         final EncounterSatuSehat.Kunjungan kunjungan=new EncounterSatuSehat.Kunjungan();
         String idEncounter="",tglRegistrasi="",jamReg="",statusLanjut="",stts="";
         boolean bayi=false;
+        //registrasi bayi dari Ranap Gabung : Encounter rawat inap, dokter DPJP ranap (lihat lengkapiBayiGabung)
+        boolean gabung=false;
     }
 
     /** Sakelar untuk semua PC, dari tabel setting_encounter_tpp lewat {@link SettingEncounterTPP}. */
@@ -246,7 +248,7 @@ public class EncounterTPP {
             return "Sudah terkirim";
         }else if(data.stts.equals("Batal")){
             return "Registrasi batal";
-        }else if(!data.statusLanjut.equals("Ralan")){
+        }else if(!data.statusLanjut.equals("Ralan")&&!data.gabung){
             return "Rawat inap, dikirim service SatuSehat";
         }
         //periode kunjungan mengikuti jam registrasi, bukan jam kirim ulang
@@ -326,8 +328,48 @@ public class EncounterTPP {
                 data.bayi=rs.getInt("umur")<1;
                 //IHS tersimpan dipakai langsung, tanpa mencari ulang lewat NIK (bayi : terdaftar dengan NIK ibu)
                 k.ihsPasien=cacheIhs.ihsBerlaku(k.noRm,k.nikPasien);
+                if(data.statusLanjut.equals("Ranap")){
+                    lengkapiBayiGabung(data);
+                }
                 return data;
             }
+        }
+    }
+
+    /**
+     * Registrasi bayi dari Ranap Gabung (DlgRanapGabung) berstatus Ranap dengan dokter "-" : dokter diganti DPJP ranap,
+     * lokasi diambil dari kamar (satu_sehat_mapping_lokasi_ranap, cadangan : lokasi unit registrasi seperti Khanza asli),
+     * kelas Encounter IMP. Bukan registrasi Ranap Gabung atau gagal dibaca : data tidak diubah.
+     */
+    private void lengkapiBayiGabung(Data data){
+        try(PreparedStatement ps=koneksi.prepareStatement(
+                "select ifnull(dpjp_ranap.kd_dokter,'') as kd_dokter,ifnull(pegawai.nama,'') as nama,ifnull(pegawai.no_ktp,'') as nikdokter,"+
+                "ifnull(permintaan_ranap.kd_kamar,'') as kd_kamar,ifnull(bangsal.nm_bangsal,'') as nm_bangsal,"+
+                "ifnull(satu_sehat_mapping_lokasi_ranap.id_lokasi_satusehat,'') as idlokasi "+
+                "from ranap_gabung left join dpjp_ranap on dpjp_ranap.no_rawat=ranap_gabung.no_rawat2 "+
+                "left join pegawai on pegawai.nik=dpjp_ranap.kd_dokter "+
+                "left join permintaan_ranap on permintaan_ranap.no_rawat=ranap_gabung.no_rawat2 "+
+                "left join kamar on kamar.kd_kamar=permintaan_ranap.kd_kamar left join bangsal on bangsal.kd_bangsal=kamar.kd_bangsal "+
+                "left join satu_sehat_mapping_lokasi_ranap on satu_sehat_mapping_lokasi_ranap.kd_kamar=permintaan_ranap.kd_kamar "+
+                "where ranap_gabung.no_rawat2=? limit 1")){
+            ps.setString(1,data.kunjungan.noRawat);
+            try(ResultSet rs=ps.executeQuery()){
+                if(!rs.next()){
+                    return;
+                }
+                EncounterSatuSehat.Kunjungan k=data.kunjungan;
+                data.gabung=true;
+                k.rawatInap=true;
+                k.kdDokter=rs.getString("kd_dokter");
+                k.nmDokter=rs.getString("nama").equals("")?k.kdDokter:rs.getString("nama");
+                k.nikDokter=rs.getString("nikdokter");
+                if(!rs.getString("idlokasi").equals("")){
+                    k.idLokasi=rs.getString("idlokasi");
+                    k.nmPoli=rs.getString("nm_bangsal").equals("")?rs.getString("kd_kamar"):rs.getString("nm_bangsal")+" ("+rs.getString("kd_kamar")+")";
+                }
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
         }
     }
 

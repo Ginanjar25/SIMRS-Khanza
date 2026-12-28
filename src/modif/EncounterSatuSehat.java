@@ -42,6 +42,8 @@ public class EncounterSatuSehat {
         public String ihsPasien="";
         //waktu mulai kunjungan (yyyy-MM-ddTHH:mm:ss+07:00); kosong = saat dikirim. Diisi saat kirim ulang di hari lain.
         public String waktuMulai="";
+        //true : Encounter rawat inap (kelas IMP), dipakai bayi Ranap Gabung. false : AMB / EMER (IGDK)
+        public boolean rawatInap=false;
     }
 
     /**
@@ -338,7 +340,7 @@ public class EncounterSatuSehat {
         akar.put("resourceType","Encounter");
         akar.put("status","arrived");
         akar.putObject("class").put("system","http://terminology.hl7.org/CodeSystem/v3-ActCode")
-            .put("code",igd?"EMER":"AMB").put("display",igd?"emergency":"ambulatory");
+            .put("code",k.rawatInap?"IMP":(igd?"EMER":"AMB")).put("display",k.rawatInap?"inpatient encounter":(igd?"emergency":"ambulatory"));
         akar.putObject("subject").put("reference","Patient/"+ihsPasien).put("display",k.nmPasien);
         ObjectNode peserta=akar.putArray("participant").addObject();
         ArrayNode coding=peserta.putArray("type").addObject().putArray("coding");
