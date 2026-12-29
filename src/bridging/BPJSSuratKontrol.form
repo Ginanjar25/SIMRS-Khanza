@@ -1037,6 +1037,21 @@
                     </Constraint>
                   </Constraints>
                 </Component>
+                <Component class="modif.TombolChip" name="BtnRujukanExpired">
+                  <Properties>
+                    <Property name="text" type="java.lang.String" value="Tandai Exp"/>
+                    <Property name="toolTipText" type="java.lang.String" value="Tandai rujukan SEP ini expired (Masa Berlaku Habis)"/>
+                    <Property name="name" type="java.lang.String" value="BtnRujukanExpired" noResource="true"/>
+                    <Property name="warna" type="java.awt.Color" editor="org.netbeans.beaninfo.editors.ColorEditor">
+                      <Color blue="5" green="b7" red="f2" type="rgb"/>
+                    </Property>
+                  </Properties>
+                  <Constraints>
+                    <Constraint layoutClass="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout" value="org.netbeans.modules.form.compat2.layouts.DesignAbsoluteLayout$AbsoluteConstraintsDescription">
+                      <AbsoluteConstraints x="731" y="70" width="100" height="23"/>
+                    </Constraint>
+                  </Constraints>
+                </Component>
               </SubComponents>
             </Container>
           </SubComponents>

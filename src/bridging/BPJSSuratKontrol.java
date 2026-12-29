@@ -79,6 +79,7 @@ public class BPJSSuratKontrol extends javax.swing.JDialog {
     public BPJSSuratKontrol(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        modif.TandaRujukanExpired.pasang(BtnRujukanExpired,NoSEP,TanggalKontrol,KdDokter,NmDokter,KdPoli,NmPoli);
 
         tabMode=new DefaultTableModel(null,new Object[]{
                 "No.Rawat","No.SEP","No.Kartu","No.RM","Nama Pasien","Tgl.Lahir","J.K.","Diagnosa","Tgl.Surat",
@@ -340,6 +341,7 @@ public class BPJSSuratKontrol extends javax.swing.JDialog {
         jLabel17 = new widget.Label();
         Diagnosa = new widget.TextBox();
         BtnUnlockedSKDP = new widget.Button();
+        BtnRujukanExpired = new modif.TombolChip();
 
         jPopupMenu1.setName("jPopupMenu1"); // NOI18N
 
@@ -938,6 +940,13 @@ public class BPJSSuratKontrol extends javax.swing.JDialog {
         FormInput.add(BtnUnlockedSKDP);
         BtnUnlockedSKDP.setBounds(230, 10, 28, 23);
 
+        BtnRujukanExpired.setText("Tandai Exp");
+        BtnRujukanExpired.setToolTipText("Tandai rujukan SEP ini expired (Masa Berlaku Habis)");
+        BtnRujukanExpired.setName("BtnRujukanExpired"); // NOI18N
+        BtnRujukanExpired.setWarna(new java.awt.Color(242, 183, 5));
+        FormInput.add(BtnRujukanExpired);
+        BtnRujukanExpired.setBounds(731, 70, 100, 23);
+
         PanelInput.add(FormInput, java.awt.BorderLayout.CENTER);
 
         internalFrame1.add(PanelInput, java.awt.BorderLayout.PAGE_START);
@@ -1447,6 +1456,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
     private widget.Button BtnKeluar;
     private widget.Button BtnPoli;
     private widget.Button BtnPrint;
+    private modif.TombolChip BtnRujukanExpired;
     private widget.Button BtnSimpan;
     private widget.Button BtnUnlockedSKDP;
     private widget.CekBox ChkInput;
