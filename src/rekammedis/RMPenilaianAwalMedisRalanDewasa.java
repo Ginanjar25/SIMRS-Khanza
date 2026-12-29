@@ -2510,9 +2510,11 @@ public final class RMPenilaianAwalMedisRalanDewasa extends javax.swing.JDialog {
     }
 
     private void hapus() {
+        String[] lama=soapLama();
         if(Sequel.queryu2tf("delete from penilaian_medis_ralan where no_rawat=?",1,new String[]{
             tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
         })==true){
+            modif.SoapAwalMedisRalan.hapus(lama[0],lama[1],lama[2],lama[3]);
             tabMode.removeRow(tbObat.getSelectedRow());
             TabRawat.setSelectedIndex(1);
         }else{
@@ -2521,11 +2523,13 @@ public final class RMPenilaianAwalMedisRalanDewasa extends javax.swing.JDialog {
     }
 
     private void ganti() {
+        String[] lama=soapLama();
         if(Sequel.mengedittf("penilaian_medis_ralan","no_rawat=?","no_rawat=?,tanggal=?,kd_dokter=?,anamnesis=?,hubungan=?,keluhan_utama=?,rps=?,rpk=?,rpd=?,rpo=?,alergi=?,keadaan=?,gcs=?,kesadaran=?,td=?,nadi=?,rr=?,suhu=?,spo=?,bb=?,tb=?,kepala=?,gigi=?,tht=?,thoraks=?,abdomen=?,genital=?,ekstremitas=?,kulit=?,ket_fisik=?,ket_lokalis=?,penunjang=?,diagnosis=?,tata=?,konsulrujuk=?",36,new String[]{
                 TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+"")+" "+TglAsuhan.getSelectedItem().toString().substring(11,19),KdDokter.getText(),Anamnesis.getSelectedItem().toString(),Hubungan.getText(),KeluhanUtama.getText(),RPS.getText(),RPD.getText(),RPK.getText(),RPO.getText(),Alergi.getText(),Keadaan.getSelectedItem().toString(),GCS.getText(),Kesadaran.getSelectedItem().toString(),TD.getText(),Nadi.getText(),
                 RR.getText(),Suhu.getText(),SPO.getText(),BB.getText(),TB.getText(),Kepala.getSelectedItem().toString(),Gigi.getSelectedItem().toString(),THT.getSelectedItem().toString(),Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),Kulit.getSelectedItem().toString(),KetFisik.getText(),KetLokalis.getText(),
                 Penunjang.getText(),Diagnosis.getText(),Tatalaksana.getText(),Konsul.getText(),tbObat.getValueAt(tbObat.getSelectedRow(),0).toString()
             })==true){
+               modif.SoapAwalMedisRalan.ubah(dataSOAP(),lama[0],lama[1],lama[2],lama[3]);
                tampil();
                emptTeks();
                TabRawat.setSelectedIndex(1);
@@ -2540,7 +2544,29 @@ public final class RMPenilaianAwalMedisRalanDewasa extends javax.swing.JDialog {
                 Thoraks.getSelectedItem().toString(),Abdomen.getSelectedItem().toString(),Genital.getSelectedItem().toString(),Ekstremitas.getSelectedItem().toString(),Kulit.getSelectedItem().toString(),KetFisik.getText(),
                 KetLokalis.getText(),Penunjang.getText(),Diagnosis.getText(),Tatalaksana.getText(),Konsul.getText()
             })==true){
+                modif.SoapAwalMedisRalan.simpan(dataSOAP());
                 emptTeks();
         }
+    }
+
+    /** RSPW: isi SOAP (pemeriksaan_ralan) dari form ini, untuk poli MCU/Vaksin (meniru Awal Medis IGD). */
+    private String[] dataSOAP(){
+        String pemeriksaan="Awal Medis : Ket Fisik : "+KetFisik.getText()+", Ket Lokalis : "+KetLokalis.getText()+", TENSI : "+TD.getText()+
+                ", SUHU : "+Suhu.getText()+", NADI : "+Nadi.getText()+", GCS : "+GCS.getText()+", TB : "+TB.getText()+", BB : "+BB.getText()+
+                ", spo : "+SPO.getText()+", RESPIRASI : "+RR.getText()+", Penunjang : "+Penunjang.getText();
+        return new String[]{
+            TNoRw.getText(),Valid.SetTgl(TglAsuhan.getSelectedItem()+""),TglAsuhan.getSelectedItem().toString().substring(11,19),Suhu.getText(),TD.getText(),Nadi.getText(),
+            RR.getText(),TB.getText(),BB.getText(),SPO.getText(),GCS.getText(),modif.SoapAwalMedisRalan.kesadaran(Kesadaran.getSelectedItem().toString()),
+            KeluhanUtama.getText(),pemeriksaan,Alergi.getText(),"-",Tatalaksana.getText(),Diagnosis.getText(),"-","-",KdDokter.getText()
+        };
+    }
+
+    /** RSPW: kunci SOAP dari baris terpilih sebelum diubah/dihapus : no_rawat, tanggal, jam, kode dokter. */
+    private String[] soapLama(){
+        String tanggal=tbObat.getValueAt(tbObat.getSelectedRow(),7).toString();
+        return new String[]{
+            tbObat.getValueAt(tbObat.getSelectedRow(),0).toString(),tanggal.substring(0,10),tanggal.substring(11,19),
+            tbObat.getValueAt(tbObat.getSelectedRow(),5).toString()
+        };
     }
 }
