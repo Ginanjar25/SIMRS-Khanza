@@ -2632,7 +2632,12 @@ public class DlgBilingRalan extends javax.swing.JDialog {
                             try {
                                 pstemporary.setString(1,i+"");
                                 pstemporary.setString(2,tabModeRwJlDr.getValueAt(i,1).toString().replaceAll("'",""));
-                                pstemporary.setString(3,tabModeRwJlDr.getValueAt(i,2).toString().replaceAll("'",""));
+                                // RSPW: baris TtlObat di layar berlabel "Total Obat & BHP : 34,300", nota PHP menghitungnya sebagai angka
+                                if("TtlObat".equals(String.valueOf(tabModeRwJlDr.getValueAt(i,8)))){
+                                    pstemporary.setString(3,tabModeRwJlDr.getValueAt(i,2).toString().replaceAll("'","").replaceAll("^[^0-9-]+",""));
+                                }else{
+                                    pstemporary.setString(3,tabModeRwJlDr.getValueAt(i,2).toString().replaceAll("'",""));
+                                }
                                 pstemporary.setString(4,tabModeRwJlDr.getValueAt(i,3).toString().replaceAll("'",""));
                                 pstemporary.setString(5,biaya);
                                 try {
