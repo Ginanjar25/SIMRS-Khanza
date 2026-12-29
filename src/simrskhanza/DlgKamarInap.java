@@ -240,6 +240,7 @@ public class DlgKamarInap extends javax.swing.JDialog {
         initKamarInap();
         initNoSEP();
         pasangTombolSummary();
+        modif.ObatNettoRanap.pasangMenu(MnBilling,tbKamIn);
         tabMode=new DefaultTableModel(null,new Object[]{
             "No.Rawat","Nomer RM","Nama Pasien","Alamat Pasien","Penanggung Jawab","Hubungan P.J.","Jenis Bayar","Kamar","Tarif Kamar",
             "Diagnosa Awal","Diagnosa Akhir","Tgl.Masuk","Jam Masuk","Tgl.Keluar","Jam Keluar",

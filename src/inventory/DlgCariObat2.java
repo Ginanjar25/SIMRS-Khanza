@@ -61,6 +61,8 @@ public final class DlgCariObat2 extends javax.swing.JDialog {
     private PreparedStatement psobat,pscarikapasitas,psstok,psrekening,ps2,psbatch;
     private ResultSet rsobat,carikapasitas,rsstok,rsrekening,rs2,rsbatch;
     private Jurnal jur=new Jurnal();
+    /** RSPW: pasien ranap ditandai harga obat netto (harga dasar). */
+    private boolean hargaNetto=false;
     private double h_belicari=0, hargacari=0, sisacari=0,x=0,y=0,embalase=Sequel.cariIsiAngka("select set_embalase.embalase_per_obat from set_embalase"),
             tuslah=Sequel.cariIsiAngka("select set_embalase.tuslah_per_obat from set_embalase"),kenaikan,stokbarang,ttlhpp,ttljual;
     private int jml=0,i=0,z=0,row=0;
@@ -2604,6 +2606,7 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         }catch(Exception e){
             System.out.println("Notifikasi : "+e);
         }
+        terapkanHargaNetto();
     }
 
     public void emptTeks() {
@@ -2867,6 +2870,7 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             Jeniskelas.setSelectedItem("VVIP");
         }        
         kenaikan=Sequel.cariIsiAngka("select (set_harga_obat_ranap.hargajual/100) from set_harga_obat_ranap where set_harga_obat_ranap.kd_pj='"+KdPj.getText()+"' and set_harga_obat_ranap.kelas='"+kelas.getText()+"'");
+        aturHargaNetto(norwt);
         TCari.requestFocus();
     } 
     
@@ -2903,6 +2907,7 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
             Jeniskelas.setSelectedItem("VVIP");
         }        
         kenaikan=Sequel.cariIsiAngka("select (set_harga_obat_ranap.hargajual/100) from set_harga_obat_ranap where set_harga_obat_ranap.kd_pj='"+KdPj.getText()+"' and set_harga_obat_ranap.kelas='"+kelas.getText()+"'");
+        aturHargaNetto(norwt);
         TCari.requestFocus();
     }
     
@@ -3657,6 +3662,7 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         } catch (Exception e) {
             System.out.println("Notifikasi : "+e);
         }            
+        terapkanHargaNetto();
     }
     
     public void tampilobat2(String no_resep) { 
@@ -4525,6 +4531,7 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
                     psobat.close();
                 }
             }
+            terapkanHargaNetto();
             for(i=0;i<tbDetailObatRacikan.getRowCount();i++){
                 getDatadetailobatracikan(i);
             }  
@@ -4533,6 +4540,22 @@ private void ChkJlnActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         }
     }
     
+    /** RSPW: harga obat netto pasien ranap (modif.ObatNettoRanap) dibaca saat pasien dipilih. */
+    private void aturHargaNetto(String norawat){
+        hargaNetto=modif.ObatNettoRanap.isNetto(norawat);
+        if(hargaNetto&&!TCaraBayar.getText().contains("HARGA OBAT NETTO")){
+            TCaraBayar.setText(TCaraBayar.getText()+" - HARGA OBAT NETTO");
+        }
+    }
+
+    /** RSPW: pasien harga obat netto memakai harga dasar (kolom H.Beli) untuk obat dan detail racikan. */
+    private void terapkanHargaNetto(){
+        if(hargaNetto){
+            modif.ObatNettoRanap.terapkan(tabMode,6,12);
+            modif.ObatNettoRanap.terapkan(tabModeDetailObatRacikan,4,5);
+        }
+    }
+
     private void getDatadetailobatracikan(int data) {       
         try {
             stokbarang=0;  
