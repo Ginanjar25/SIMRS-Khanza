@@ -287,6 +287,7 @@ public final class DlgIGD extends javax.swing.JDialog {
         super(parent, modal);
         initComponents();
         initIGD();
+        pasangTombolSummary();
         indikatorIHS.pasang(FormInput,TNoRM,TPasien,TNoRw,0,162);
         indikatorIHS.saatTinggiBerubah(new Runnable() {
             @Override
@@ -13968,6 +13969,28 @@ private void MnLaporanRekapKunjunganBulananPoliActionPerformed(java.awt.event.Ac
         return var;
     }
     
+    /** Tombol Summary (berkas klaim BPJS dari web casemix) di sebelah pencarian, membuka berkas IGD. */
+    private void pasangTombolSummary(){
+        widget.Button btnSummary=new widget.Button();
+        btnSummary.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/inbox.png")));
+        btnSummary.setText("Summary");
+        btnSummary.setToolTipText("Berkas IGD (awal medis, triase, resume, lab, radiologi, billing) pasien terpilih dari aplikasi web casemix");
+        btnSummary.setName("btnSummary");
+        btnSummary.setPreferredSize(new java.awt.Dimension(130,23));
+        btnSummary.addActionListener(e->{
+            if(TNoRw.getText().trim().equals("")){
+                Valid.textKosong(TCari,"No.Rawat");
+            }else{
+                modif.BerkasKlaimWeb berkas=new modif.BerkasKlaimWeb(null,false);
+                berkas.setSize(internalFrame1.getWidth()-20,internalFrame1.getHeight()-20);
+                berkas.setLocationRelativeTo(internalFrame1);
+                berkas.setVisible(true);
+                berkas.setNoRawatIgd(TNoRw.getText());
+            }
+        });
+        panelGlass7.add(btnSummary);
+    }
+
     private void saveKelasBPJS() {
         String kelas_bpjs = "";
         String SAVEKELASBPJS = "no";

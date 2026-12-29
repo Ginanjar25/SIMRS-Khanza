@@ -3,7 +3,7 @@
  * seperti SSRME (WebView JavaFX). Sengaja tanpa tombol buka di browser: berkas hanya boleh dilihat di dalam Khanza.
  *
  * Link ditandatangani dengan kunci khusus Khanza, bukan APP_KEY web:
- *   {URLBERKASKLAIMWEB}/khanza/berkas-klaim/{rajal|ranap}/{no_rawat}?kd_jbtn=&nip=&waktu=&sig=
+ *   {URLBERKASKLAIMWEB}/khanza/berkas-klaim/{rajal|igd|ranap}/{no_rawat}?kd_jbtn=&nip=&waktu=&sig=
  *   sig = hex HMAC-SHA256("jenis|no_rawat|kd_jbtn|nip|waktu", KUNCIBERKASKLAIMWEB), waktu = detik Unix.
  * Web mengecek tanda tangan & masa berlaku (KHANZA_LINK_DETIK, bawaan 5 menit), lalu mengarahkan ke
  * link berkas klaim bertanda tangan Laravel yang berlaku 8 jam.
@@ -110,6 +110,12 @@ public final class BerkasKlaimWeb extends javax.swing.JDialog {
     /** @param norawat no_rawat rawat inap yang berkas klaimnya dibuka */
     public void setNoRawatRanap(String norawat){
         jenis="ranap";
+        tampilkan(norawat);
+    }
+
+    /** @param norawat no_rawat pasien IGD: hanya awal medis IGD, triase, resume, lab, radiologi, dan billing */
+    public void setNoRawatIgd(String norawat){
+        jenis="igd";
         tampilkan(norawat);
     }
 
