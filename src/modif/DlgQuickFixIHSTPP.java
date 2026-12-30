@@ -71,6 +71,10 @@ public class DlgQuickFixIHSTPP extends JDialog {
         Window induk=(dari==null)?null:javax.swing.SwingUtilities.getWindowAncestor(dari);
         DlgQuickFixIHSTPP dlg=new DlgQuickFixIHSTPP(induk,noRm);
         dlg.setVisible(true);
+        if(dlg.tersimpan){
+            //kunjungan beberapa hari terakhir yang tertahan karena IHS ikut dikirim
+            new EncounterTPP().kirimTertunda(noRm);
+        }
         return dlg.tersimpan;
     }
 
@@ -565,6 +569,7 @@ public class DlgQuickFixIHSTPP extends JDialog {
         b.jk=jk;
         b.alamat=alamat;
         b.namaIbu=namaIbu.equals("")?"-":namaIbu;
+        final DataIbuSatuSehat rekamIbu=DataIbuSatuSehat.baca(koneksi,b.nikIbu);
         BtnSimpan.setEnabled(false);
         LInfoBayi.setText("Mendaftarkan ke SATUSEHAT...");
         new SwingWorker<String,Void>() {
@@ -573,13 +578,16 @@ public class DlgQuickFixIHSTPP extends JDialog {
             @Override
             protected String doInBackground() throws Exception {
                 EncounterSatuSehat satuSehat=EncounterTPP.satuSehat();
-                if(satuSehat.cariIhsPasien(b.nikIbu).equals("")){
-                    throw new EncounterSatuSehat.DataDitolak("NIK ibu "+b.nikIbu+" tidak ditemukan di SATUSEHAT. Cocokkan dengan KTP/KK ibu.");
-                }
                 //bayi yang pernah didaftarkan (mis. dari RS lain) dipakai ulang, tidak didaftarkan dua kali
                 String ihs=satuSehat.cariIhsBayi(b);
                 if(ihs.equals("")){
                     keteranganWilayah=isiWilayah(satuSehat,b,"Bayi");
+                    if(rekamIbu!=null){
+                        rekamIbu.pasangKe(satuSehat,b);
+                    }
+                    if(satuSehat.daftarIbuBilaBelum(b)){
+                        keteranganWilayah="Ibu ikut didaftarkan ke SATUSEHAT.\n"+keteranganWilayah;
+                    }
                     ihs=satuSehat.daftarPasien(b);
                     baru=true;
                 }

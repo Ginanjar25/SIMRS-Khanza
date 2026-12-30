@@ -116,10 +116,12 @@ public class IndikatorIHS {
         chipIhs.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                if(chipIhs.panah){
-                    DlgQuickFixIHSTPP.buka(chipIhs,noRm.getText().trim());
-                }
+                boolean diperbaiki=chipIhs.panah&&DlgQuickFixIHSTPP.buka(chipIhs,noRm.getText().trim());
                 periksa();
+                //IHS baru terbit untuk registrasi yang sedang dibuka : Encounter langsung dikirim di belakang layar
+                if(diperbaiki&&dataEncounter!=null){
+                    encounter.kirimLatar(dataEncounter.kunjungan.noRawat);
+                }
             }
         });
         chipEncounter.addMouseListener(new MouseAdapter() {
@@ -180,7 +182,8 @@ public class IndikatorIHS {
      * Pasien yang memang boleh lolos (IGD, bayi tanpa NIK) tidak dibuka dialognya, perbaikan lewat klik lampu IHS.
      */
     public void perbaikiSebelumSimpan(String kdPoli){
-        if(!terpasang||!EncounterTPP.aktif()||kdPoli.equals("IGDK")||bayiTanpaNik(noRm.getText().trim())){
+        if(!terpasang||!EncounterTPP.aktif()||kdPoli.equals("IGDK")||bayiTanpaNik(noRm.getText().trim())
+                ||EncounterTPP.wnaTanpaNik(nmPasien.getText(),nikPasien(noRm.getText().trim()))){
             return;
         }
         //sudah diotorisasi supervisor/IT untuk pasien ini hari ini : tidak perlu membuka perbaikan lagi
@@ -221,6 +224,9 @@ public class IndikatorIHS {
             System.out.println("Notifikasi : "+e);
             return true; //gagal memeriksa tidak boleh menahan pendaftaran
         }
+        if(EncounterTPP.wnaTanpaNik(nmPasien.getText(),nik)){
+            return true; //WNA belum punya jalur IHS
+        }
         boolean lampuPasienIni=sedang.startsWith(rm+"|");
         if(!cacheIhs.ihsBerlaku(rm,nik).equals("")||(lampuPasienIni&&statusIhs==IHS_SIAP)){
             return true;
@@ -258,6 +264,18 @@ public class IndikatorIHS {
     private String gagalTerakhir(String nomor){
         EncounterSatuSehat.Hasil lama=encounter.hasilTerakhir(nomor);
         return ((lama!=null)&&!lama.isTerbit())?" Kirim Encounter terakhir gagal: "+lama.pesan:"";
+    }
+
+    private String nikPasien(String rm){
+        try(PreparedStatement ps=koneksi.prepareStatement("select ifnull(no_ktp,'') from pasien where no_rkm_medis=?")){
+            ps.setString(1,rm);
+            try(ResultSet rs=ps.executeQuery()){
+                return rs.next()?rs.getString(1):"";
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+            return "";
+        }
     }
 
     /** Pasien umur kurang dari 1 tahun dengan NIK kosong / bukan 16 digit, boleh lolos simpan tanpa IHS. */
@@ -562,7 +580,8 @@ public class IndikatorIHS {
         }
         //sama dengan EncounterTPP.bolehLanjut : IGD, atau bayi yang belum ber-NIK
         boolean bayiTanpaNik=data.bayi&&!data.kunjungan.nikPasien.trim().matches("\\d{16}");
-        boolean pengecualian=data.kunjungan.kdPoli.equals("IGDK")||bayiTanpaNik;
+        boolean wna=EncounterTPP.wnaTanpaNik(data.kunjungan.nmPasien,data.kunjungan.nikPasien);
+        boolean pengecualian=data.kunjungan.kdPoli.equals("IGDK")||bayiTanpaNik||wna;
         //syarat di luar IHS pasien yang tidak perlu bertanya ke SATUSEHAT diperiksa lebih dulu
         String kurang=EncounterSatuSehat.syaratKurang(data.kunjungan);
         if(!kurang.equals("")){
@@ -576,7 +595,7 @@ public class IndikatorIHS {
         }else if(statusIhs==IHS_BELUM){
             if(pengecualian){
                 chipEncounter.tampil(KUNING,"Encounter tertahan","bisa lanjut dengan konfirmasi",
-                        "IHS pasien belum siap. "+(bayiTanpaNik?"Bayi tanpa NIK":"Pasien IGD")+" boleh dilanjutkan dengan konfirmasi saat Cetak Barcode RM, tetapi Encounter tidak terbit.",false,false);
+                        "IHS pasien belum siap. "+(bayiTanpaNik?"Bayi tanpa NIK":(wna?"Pasien WNA":"Pasien IGD"))+" boleh dilanjutkan dengan konfirmasi saat Cetak Barcode RM, tetapi Encounter tidak terbit.",false,false);
             }else{
                 chipEncounter.tampil(MERAH,"Encounter tertahan","perbaiki IHS dulu",
                         "Encounter tidak bisa terbit sebelum IHS pasien siap. Perbaiki lewat chip IHS di sebelah kiri.",false,false);

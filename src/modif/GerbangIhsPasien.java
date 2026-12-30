@@ -40,6 +40,9 @@ public final class GerbangIhsPasien {
         if(bayi&&!nik.matches("\\d{16}")){
             return true;
         }
+        if(EncounterTPP.wnaTanpaNik(nmPasien,nik)){
+            return true; //WNA belum punya jalur IHS
+        }
         if(encounter.pasienDiotorisasi(rm)){
             return true;
         }

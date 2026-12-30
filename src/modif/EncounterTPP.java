@@ -9,8 +9,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -277,7 +280,119 @@ public class EncounterTPP {
     }
 
     private boolean wajib(Data data){
-        return data.idEncounter.equals("")&&berlaku(data);
+        return data.idEncounter.equals("")&&berlaku(data)
+                //WNA belum punya jalur IHS (identitas paspor), tidak boleh menahan pelayanan
+                &&!(data.kunjungan.ihsPasien.equals("")&&wnaTanpaNik(data.kunjungan.nmPasien,data.kunjungan.nikPasien));
+    }
+
+    /** Pasien WNA (nama memuat kata WNA) tanpa NIK 16 digit. */
+    static boolean wnaTanpaNik(String nmPasien,String nik){
+        return nmPasien.toUpperCase().matches(".*\\bWNA\\b.*")&&!nik.trim().matches("\\d{16}");
+    }
+
+    //Lab, Radiologi, Farmasi, Rehab Medik, Gizi : registrasi sering tanpa dokter
+    private static final List<String> POLI_PENUNJANG=Arrays.asList("U0012","U0013","U0029","U0016","U0024");
+
+    /**
+     * Poli penunjang dengan dokter "-", supaya Encounter langsung bisa terbit saat registrasi. Urutan : pengisi SOAP
+     * kunjungan ini, dokter penanggung jawab Lab/Radiologi (set_pjlab), lalu dokter kunjungan pasien terakhir.
+     * Hanya yang NIK-nya 16 digit.
+     */
+    private void lengkapiDokterPenunjang(Data data){
+        EncounterSatuSehat.Kunjungan k=data.kunjungan;
+        if(!POLI_PENUNJANG.contains(k.kdPoli)||!(k.kdDokter.trim().equals("-")||k.kdDokter.trim().equals(""))){
+            return;
+        }
+        pakaiDokter(k,"select pegawai.nik,pegawai.nama,pegawai.no_ktp from pemeriksaan_ralan inner join pegawai on pegawai.nik=pemeriksaan_ralan.nip "
+                +"where pemeriksaan_ralan.no_rawat=? and pegawai.no_ktp regexp '^[0-9]{16}$' "
+                +"order by pemeriksaan_ralan.tgl_perawatan,pemeriksaan_ralan.jam_rawat limit 1",k.noRawat);
+        String penanggungJawab=k.kdPoli.equals("U0012")?"kd_dokterlab":(k.kdPoli.equals("U0013")?"kd_dokterrad":"");
+        if(!penanggungJawab.equals("")){
+            pakaiDokter(k,"select pegawai.nik,pegawai.nama,pegawai.no_ktp from set_pjlab inner join pegawai on pegawai.nik=set_pjlab."
+                +penanggungJawab+" where pegawai.no_ktp regexp '^[0-9]{16}$' and ?<>'' limit 1",k.noRawat);
+        }
+        pakaiDokter(k,"select pegawai.nik,pegawai.nama,pegawai.no_ktp from reg_periksa inner join pegawai on pegawai.nik=reg_periksa.kd_dokter "
+                +"where reg_periksa.no_rkm_medis=? and reg_periksa.kd_dokter<>'-' and reg_periksa.tgl_registrasi<=curdate() and pegawai.no_ktp regexp '^[0-9]{16}$' "
+                +"order by reg_periksa.tgl_registrasi desc,reg_periksa.jam_reg desc limit 1",k.noRm);
+    }
+
+    /** Kandidat pertama menjadi dokter kunjungan, berikutnya disimpan sebagai cadangan. */
+    private void pakaiDokter(EncounterSatuSehat.Kunjungan k,String sql,String isi){
+        try(PreparedStatement ps=koneksi.prepareStatement(sql)){
+            ps.setString(1,isi);
+            try(ResultSet rs=ps.executeQuery()){
+                if(rs.next()){
+                    if(k.kdDokter.trim().equals("-")||k.kdDokter.trim().equals("")){
+                        k.kdDokter=rs.getString(1);
+                        k.nmDokter=rs.getString(2);
+                        k.nikDokter=rs.getString(3);
+                    }else{
+                        k.cadanganDokter.add(new String[]{rs.getString(2),rs.getString(3)});
+                    }
+                }
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+        }
+    }
+
+    /**
+     * Dipanggil setelah IHS pasien diperbaiki : Encounter kunjungan 7 hari terakhir (sebelum hari ini) yang belum
+     * terbit dikirim di belakang layar, periodenya mengikuti jam registrasi. Kunjungan hari ini dikirim lewat lampu.
+     * Dipanggil dari thread tampilan.
+     */
+    public void kirimTertunda(String noRm){
+        if(!aktif()){
+            return;
+        }
+        final List<Data> daftar=new ArrayList<>();
+        try{
+            List<String> nomor=new ArrayList<>();
+            try(PreparedStatement ps=koneksi.prepareStatement(
+                    "select reg_periksa.no_rawat from reg_periksa left join satu_sehat_encounter on satu_sehat_encounter.no_rawat=reg_periksa.no_rawat "
+                    +"where reg_periksa.no_rkm_medis=? and reg_periksa.tgl_registrasi>=date_sub(curdate(),interval 7 day) "
+                    +"and reg_periksa.tgl_registrasi<curdate() and satu_sehat_encounter.no_rawat is null")){
+                ps.setString(1,noRm);
+                try(ResultSet rs=ps.executeQuery()){
+                    while(rs.next()){
+                        nomor.add(rs.getString(1));
+                    }
+                }
+            }
+            for(String noRawat:nomor){
+                Data data=baca(noRawat);
+                if(siapKirimUlang(data).equals("")&&!(data.kunjungan.ihsPasien.equals("")
+                        &&!data.kunjungan.nikPasien.trim().matches("\\d{16}"))){
+                    daftar.add(data);
+                }
+            }
+        }catch(Exception e){
+            System.out.println("Notifikasi : "+e);
+        }
+        if(daftar.isEmpty()){
+            return;
+        }
+        new SwingWorker<Void,Object[]>() {
+            @Override
+            protected Void doInBackground() {
+                for(Data data:daftar){
+                    publish(new Object[]{data.kunjungan.noRawat,satuSehat().kirim(data.kunjungan)});
+                }
+                return null;
+            }
+            @Override
+            protected void process(List<Object[]> hasil) {
+                for(Object[] baris:hasil){
+                    String noRawat=(String)baris[0];
+                    EncounterSatuSehat.Hasil kirim=(EncounterSatuSehat.Hasil)baris[1];
+                    System.out.println("EncounterTPP: kirim tertunda no_rawat="+noRawat
+                            +(kirim.isTerbit()?" TERBIT "+kirim.idEncounter:" GAGAL "+kirim.pesan.replace('\n',' ')));
+                    if(kirim.isTerbit()){
+                        simpanKirimUlang(noRawat,kirim.idEncounter);
+                    }
+                }
+            }
+        }.execute();
     }
 
     private boolean lanjutTanpaEncounter(Component induk,String noRawat,String alasan){
@@ -328,6 +443,7 @@ public class EncounterTPP {
                 data.bayi=rs.getInt("umur")<1;
                 //IHS tersimpan dipakai langsung, tanpa mencari ulang lewat NIK (bayi : terdaftar dengan NIK ibu)
                 k.ihsPasien=cacheIhs.ihsBerlaku(k.noRm,k.nikPasien);
+                lengkapiDokterPenunjang(data);
                 if(data.statusLanjut.equals("Ranap")){
                     lengkapiBayiGabung(data);
                 }
