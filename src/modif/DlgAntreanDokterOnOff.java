@@ -40,19 +40,22 @@ import org.json.JSONObject;
  *             dokter tidak bisa dipilih di menu Daftar Onsite anjungan. Alasan wajib dipilih: Dokter Cuti / Pendaftaran
  *             Ditutup (side_db.anjungan_tutup_alasan, kode CUTI / SELESAI).
  * Semua pilihan hanya berlaku hari ini; besok kembali ke Default.
+ * Kolom Menunggu: jumlah tiket anjungan hari ini yang belum dilayani FO (MENUNGGU / DIPANGGIL) per dokter + poli.
  *
  * Form ini dibuat dengan kode (tanpa .form NetBeans).
  */
 public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
-    private static final int KOL_AKSES = 0, KOL_POLI = 1, KOL_DOKTER = 2, KOL_JAM = 3, KOL_PASIEN = 4, KOL_KET = 5, KOL_JADWAL = 6, KOL_ALASAN = 7;
+    private static final int KOL_AKSES = 0, KOL_POLI = 1, KOL_DOKTER = 2, KOL_JAM = 3, KOL_PASIEN = 4, KOL_KET = 5, KOL_JADWAL = 6, KOL_ALASAN = 7, KOL_MENUNGGU = 8;
     private static final String BUKA = AntrianPoli.AKSES_BUKA, DEFAULT = AntrianPoli.AKSES_DEFAULT, TUTUP = AntrianPoli.AKSES_TUTUP;
     private static final String[] PILIHAN = {BUKA, DEFAULT, TUTUP}, LABEL_PILIHAN = {"Buka", "Default", "Tutup"};
-    private static final int LEBAR = 560, TINGGI = 720, LEBAR_TOMBOL = 186;
+    private static final int LEBAR = 630, TINGGI = 720, LEBAR_TOMBOL = 186;
+    private static final Color ORANYE = new Color(196, 110, 0);
 
     private static final Color HIJAU = new Color(22, 128, 90), MERAH = new Color(210, 50, 50),
         BIRU_MUDA = new Color(214, 232, 250), GARIS = new Color(200, 205, 210);
 
     private final AntrianPoli antriPoli = new AntrianPoli();
+    private final RegistrasiAnjungan registrasi = new RegistrasiAnjungan();
     private final List<String[]> kode = new ArrayList<>(); // per baris model: {kd_poli, kd_dokter}
     private final DefaultTableModel model;
     private final widget.Table tabel = new widget.Table();
@@ -67,9 +70,9 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         setTitle("Antrean Dokter Hari Ini (Akses Anjungan)");
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
-        model = new DefaultTableModel(null, new String[]{"Akses Anjungan", "Poliklinik", "Dokter", "Jam Praktik", "Pasien", "Keterangan", "Jadwal Buka", "Alasan Tutup"}) {
+        model = new DefaultTableModel(null, new String[]{"Akses Anjungan", "Poliklinik", "Dokter", "Jam Praktik", "Pasien", "Keterangan", "Jadwal Buka", "Alasan Tutup", "Menunggu"}) {
             @Override public Class<?> getColumnClass(int c) {
-                return c == KOL_PASIEN ? Integer.class : c == KOL_JADWAL ? Boolean.class : String.class;
+                return c == KOL_PASIEN || c == KOL_MENUNGGU ? Integer.class : c == KOL_JADWAL ? Boolean.class : String.class;
             }
             // tidak ada editor: pilihan diubah lewat klik tombol (lihat klikPilihan)
             @Override public boolean isCellEditable(int r, int c) { return false; }
@@ -77,9 +80,10 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         tabel.setModel(model);
         urut = new TableRowSorter<>(model);
         tabel.setRowSorter(urut);
-        // yang tampil hanya Dokter, Pasien, Akses Anjungan; kolom lain tetap di model (pencarian & KartuDokter)
+        // yang tampil hanya Dokter, Pasien, Menunggu, Akses Anjungan; kolom lain tetap di model (pencarian & KartuDokter)
         TableColumnModel kolom = tabel.getColumnModel();
-        TableColumn kAkses = kolom.getColumn(KOL_AKSES), kDokter = kolom.getColumn(KOL_DOKTER), kPasien = kolom.getColumn(KOL_PASIEN);
+        TableColumn kAkses = kolom.getColumn(KOL_AKSES), kDokter = kolom.getColumn(KOL_DOKTER), kPasien = kolom.getColumn(KOL_PASIEN),
+            kMenunggu = kolom.getColumn(KOL_MENUNGGU);
         kolom.removeColumn(kolom.getColumn(KOL_ALASAN));
         kolom.removeColumn(kolom.getColumn(KOL_JADWAL));
         kolom.removeColumn(kolom.getColumn(KOL_KET));
@@ -92,6 +96,8 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         kAkses.setMaxWidth(LEBAR_TOMBOL + 14);
         kPasien.setMinWidth(55);
         kPasien.setMaxWidth(55);
+        kMenunggu.setMinWidth(70);
+        kMenunggu.setMaxWidth(70);
         kDokter.setHeaderValue("Dokter / Poliklinik");
         tabel.setDefaultRenderer(Object.class, new WarnaStatus());
         tabel.setDefaultRenderer(Integer.class, new WarnaStatus());
@@ -133,6 +139,7 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
             + "<b>Tutup</b> = antrean <b>DITUTUP</b> dengan alasan <b>Dokter Cuti</b> / <b>Pendaftaran Ditutup</b> (kartu dokter hilang "
             + "dari display FO dan tidak bisa dipilih di Daftar Onsite; klik Tutup lagi untuk mengganti alasan). "
             + "Dokter <b>Default</b> yang jam praktiknya sudah lewat <b>ditutup otomatis</b>; pilih <b>Buka</b> bila masih menerima pasien. "
+            + "Kolom <b>Menunggu</b> = tiket anjungan yang belum dilayani FO. "
             + "Bisa juga tekan <b>B</b> / <b>D</b> / <b>T</b> pada baris terpilih.</body></html>");
         petunjuk.setBorder(BorderFactory.createEmptyBorder(6, 8, 2, 8));
 
@@ -239,7 +246,14 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                 Map<String, String[]> bukaManual = antriPoli.bukaManualHariIni();
                 Map<String, String> alasanTutup = antriPoli.alasanTutupHariIni();
                 int ditutup = tutupJamLewat(daftar, bukaManual, alasanTutup);
-                return new Object[]{daftar, bukaManual, alasanTutup, ditutup};
+                Map<String, Integer> menunggu;
+                try {
+                    menunggu = registrasi.jumlahMenungguPerDokter();
+                } catch (Exception e) {
+                    System.out.println("Notifikasi : " + e);
+                    menunggu = new java.util.HashMap<>();
+                }
+                return new Object[]{daftar, bukaManual, alasanTutup, ditutup, menunggu};
             }
             @SuppressWarnings("unchecked")
             @Override protected void done() {
@@ -247,7 +261,10 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                 try {
                     Object[] hasil = get();
                     if (!diam || (Integer) hasil[3] > 0) {
-                        isiTabel((JSONArray) hasil[0], (Map<String, String[]>) hasil[1], (Map<String, String>) hasil[2]);
+                        isiTabel((JSONArray) hasil[0], (Map<String, String[]>) hasil[1], (Map<String, String>) hasil[2], (Map<String, Integer>) hasil[4]);
+                    } else {
+                        // cek tiap menit tanpa perubahan akses: cukup perbarui jumlah menunggu agar pilihan baris tidak hilang
+                        perbaruiMenunggu((Map<String, Integer>) hasil[4]);
                     }
                 } catch (Exception e) {
                     if (diam) {
@@ -311,10 +328,25 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         return jam.matches("\\d{2}:\\d{2}.*") ? jam.substring(0, 5) : "";
     }
 
-    private void isiTabel(JSONArray daftar, Map<String, String[]> bukaManual, Map<String, String> alasanTutup) {
+    /** Jumlah tiket anjungan yang belum dilayani (MENUNGGU / DIPANGGIL) untuk dokter + poli tsb, 0 bila tidak ada. */
+    private static int menunggu(Map<String, Integer> menunggu, String kdPoli, String kdDokter) {
+        Integer n = menunggu.get(kdPoli + "|" + kdDokter);
+        return n == null ? 0 : n;
+    }
+
+    private void perbaruiMenunggu(Map<String, Integer> menunggu) {
+        for (int i = 0; i < kode.size() && i < model.getRowCount(); i++) {
+            int n = menunggu(menunggu, kode.get(i)[0], kode.get(i)[1]);
+            if (!Integer.valueOf(n).equals(model.getValueAt(i, KOL_MENUNGGU))) {
+                model.setValueAt(n, i, KOL_MENUNGGU);
+            }
+        }
+    }
+
+    private void isiTabel(JSONArray daftar, Map<String, String[]> bukaManual, Map<String, String> alasanTutup, Map<String, Integer> menunggu) {
         model.setRowCount(0);
         kode.clear();
-        int buka = 0, tutup = 0, manual = 0, cuti = 0, selesai = 0, otomatis = 0;
+        int buka = 0, tutup = 0, manual = 0, cuti = 0, selesai = 0, otomatis = 0, totalMenunggu = 0;
         for (int i = 0; i < daftar.length(); i++) {
             JSONObject d = daftar.optJSONObject(i);
             if (d == null) continue;
@@ -353,11 +385,14 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
                 ket = "Anjungan buka (sesuai jadwal" + (selesaiJam.isEmpty() ? "" : ", tutup otomatis " + selesaiJam) + ")";
                 buka++;
             }
+            int jumlahMenunggu = menunggu(menunggu, kdPoli, kdDokter);
+            totalMenunggu += jumlahMenunggu;
             model.addRow(new Object[]{mode, d.optString("nm_poli"), d.optString("nm_dokter"),
-                d.optString("jam_mulai") + " - " + d.optString("jam_selesai"), d.optInt("pasien"), ket, jadwalBuka, alasan});
+                d.optString("jam_mulai") + " - " + d.optString("jam_selesai"), d.optInt("pasien"), ket, jadwalBuka, alasan, jumlahMenunggu});
             kode.add(new String[]{kdPoli, kdDokter});
         }
-        LInfo.setText("<html>Total: <b>" + daftar.length() + "</b> dokter &nbsp;&bull;&nbsp; Buka: <b>" + buka
+        LInfo.setText("<html>Total: <b>" + daftar.length() + "</b> dokter &nbsp;&bull;&nbsp; Menunggu: <b>" + totalMenunggu
+            + "</b> pasien &nbsp;&bull;&nbsp; Buka: <b>" + buka
             + "</b> &nbsp;&bull;&nbsp; Tutup: <b>" + tutup + "</b>" + (tutup == 0 ? "" : " (Otomatis " + otomatis + ", Cuti " + cuti + ", Pendaftaran Ditutup " + selesai + ")")
             + " &nbsp;&bull;&nbsp; Override manual: <b>" + manual + "</b></html>");
         saring();
@@ -561,10 +596,16 @@ public class DlgAntreanDokterOnOff extends javax.swing.JDialog {
         public Component getTableCellRendererComponent(JTable t, Object v, boolean pilih, boolean fokus, int r, int c) {
             Component k = super.getTableCellRendererComponent(t, v, pilih, fokus, r, c);
             k.setBackground(latarBaris(r, pilih));
+            int kolomModel = t.convertColumnIndexToModel(c);
+            boolean adaMenunggu = kolomModel == KOL_MENUNGGU && v instanceof Integer && (Integer) v > 0;
             if (!pilih) {
-                k.setForeground(new Color(50, 50, 50));
+                k.setForeground(adaMenunggu ? ORANYE : new Color(50, 50, 50));
             }
-            setHorizontalAlignment(t.convertColumnIndexToModel(c) == KOL_PASIEN ? CENTER : LEFT);
+            k.setFont(k.getFont().deriveFont(adaMenunggu ? Font.BOLD : Font.PLAIN));
+            setHorizontalAlignment(kolomModel == KOL_PASIEN || kolomModel == KOL_MENUNGGU ? CENTER : LEFT);
+            if (kolomModel == KOL_MENUNGGU) {
+                setToolTipText("Tiket anjungan yang belum dilayani FO (MENUNGGU / DIPANGGIL)");
+            }
             return k;
         }
     }

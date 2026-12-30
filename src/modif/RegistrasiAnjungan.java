@@ -53,6 +53,52 @@ public class RegistrasiAnjungan {
         return jumlah;
     }
 
+    /** Jumlah tiket hari ini yang belum dilayani (MENUNGGU, DIPANGGIL) per "kd_poli|kd_dokter". */
+    public Map<String,Integer> jumlahMenungguPerDokter() throws SQLException {
+        Map<String,Integer> hasil=new LinkedHashMap<>();
+        try (PreparedStatement ps=koneksi.prepareStatement(
+                "select anjungan_antrean_poli.kd_poli,anjungan_antrean_poli.kd_dokter,count(*) from side_db.anjungan_antrean_poli "+
+                "where anjungan_antrean_poli.tanggal=curdate() and anjungan_antrean_poli.status_fo in ('MENUNGGU','DIPANGGIL') "+
+                "group by anjungan_antrean_poli.kd_poli,anjungan_antrean_poli.kd_dokter");
+             ResultSet rs=ps.executeQuery()) {
+            while(rs.next()){
+                hasil.put(rs.getString(1)+"|"+rs.getString(2),rs.getInt(3));
+            }
+        }
+        return hasil;
+    }
+
+    /**
+     * Antrean dokter yang ditutup hari ini (side_db.anjungan_tutup_antrean, menu Antrean Dokter Hari Ini) per
+     * "kd_poli|kd_dokter", isi {keterangan misal "Dokter Cuti, 10:15", nama dokter, nama poli}.
+     * Hanya yang ditutup petugas (Cuti / Pendaftaran Ditutup); tutup otomatis karena jam praktik lewat tidak ikut.
+     * Tabel belum ada atau gagal dibaca : kosong.
+     */
+    public Map<String,String[]> antreanDitutup(){
+        Map<String,String[]> hasil=new LinkedHashMap<>();
+        try (PreparedStatement ps=koneksi.prepareStatement(
+                "select tutup.kd_poli,tutup.kd_dokter,ifnull(alasan.alasan,''),time_format(tutup.jam_tutup,'%H:%i'),"+
+                "ifnull(dokter.nm_dokter,tutup.kd_dokter),ifnull(poliklinik.nm_poli,tutup.kd_poli) "+
+                "from side_db.anjungan_tutup_antrean as tutup left join side_db.anjungan_tutup_alasan as alasan "+
+                "on alasan.tanggal=tutup.tanggal and alasan.kd_poli=tutup.kd_poli and alasan.kd_dokter=tutup.kd_dokter "+
+                "left join dokter on dokter.kd_dokter=convert(tutup.kd_dokter using latin1) "+
+                "left join poliklinik on poliklinik.kd_poli=convert(tutup.kd_poli using latin1) "+
+                "where tutup.tanggal=curdate() order by tutup.jam_tutup");
+             ResultSet rs=ps.executeQuery()) {
+            while(rs.next()){
+                String alasan=rs.getString(3);
+                if(alasan.equals(fungsi.AntrianPoli.ALASAN_OTOMATIS)){
+                    continue;
+                }
+                alasan=alasan.equals(fungsi.AntrianPoli.ALASAN_CUTI)?"Dokter Cuti":alasan.equals(fungsi.AntrianPoli.ALASAN_SELESAI)?"Pendaftaran Ditutup":"Ditutup";
+                hasil.put(rs.getString(1)+"|"+rs.getString(2),new String[]{alasan+", "+rs.getString(4),rs.getString(5),rs.getString(6)});
+            }
+        } catch (Exception e) {
+            System.out.println("Notifikasi : "+e);
+        }
+        return hasil;
+    }
+
     /**
      * Tiket hari ini, WEBSITE paling atas lalu urut waktu cetak.
      * Kolom side_db utf8mb4 dikonversi ke latin1 supaya index tabel utama tetap terpakai.

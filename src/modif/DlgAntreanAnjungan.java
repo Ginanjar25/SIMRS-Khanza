@@ -15,7 +15,9 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import javax.swing.AbstractAction;
@@ -55,6 +57,9 @@ public class DlgAntreanAnjungan extends JDialog {
         tampil();
     });
     private final widget.Label LCount=new widget.Label();
+    // RSPW: antrean dokter yang ditutup hari ini (menu Antrean Dokter Hari Ini), kunci "kd_poli|kd_dokter"
+    private final widget.Label LTutup=new widget.Label();  // banner merah daftar dokter yang antreannya ditutup
+    private Map<String,String[]> antreanditutup=new LinkedHashMap<>();
     private final widget.Table tbTiket=new widget.Table();
     private final List<TiketAnjungan> daftartiket=new ArrayList<>();
     private final Timer refresh=new Timer(JEDA_REFRESH,evt->tampil());
@@ -171,7 +176,19 @@ public class DlgAntreanAnjungan extends JDialog {
         LCount.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
         panelGlass8.add(LCount);
 
-        internalFrame1.add(FormInput,BorderLayout.PAGE_START);
+        LTutup.setOpaque(true);
+        LTutup.setHorizontalAlignment(javax.swing.SwingConstants.LEFT);
+        LTutup.setBackground(new Color(255,235,235));
+        LTutup.setForeground(new Color(150,20,20));
+        LTutup.setBorder(javax.swing.BorderFactory.createCompoundBorder(
+            javax.swing.BorderFactory.createMatteBorder(0,5,0,0,new Color(198,40,40)),
+            javax.swing.BorderFactory.createEmptyBorder(5,8,5,8)));
+        LTutup.setVisible(false);
+        javax.swing.JPanel panelAtas=new javax.swing.JPanel(new BorderLayout());
+        panelAtas.setOpaque(false);
+        panelAtas.add(FormInput,BorderLayout.NORTH);
+        panelAtas.add(LTutup,BorderLayout.SOUTH);
+        internalFrame1.add(panelAtas,BorderLayout.PAGE_START);
         internalFrame1.add(Scroll,BorderLayout.CENTER);
         internalFrame1.add(panelGlass8,BorderLayout.PAGE_END);
         setContentPane(internalFrame1);
@@ -220,8 +237,11 @@ public class DlgAntreanAnjungan extends JDialog {
         final String status=CmbStatus.getSelectedIndex()==0?"":CmbStatus.getSelectedIndex()==1?"SEMUA":CmbStatus.getSelectedItem().toString();
         final int urutan=++urutanmuat;
         new SwingWorker<List<TiketAnjungan>,Void>() {
+            private Map<String,String[]> ditutup;
+
             @Override
             protected List<TiketAnjungan> doInBackground() throws Exception {
+                ditutup=registrasi.antreanDitutup();
                 return registrasi.daftarTiket(poli,dokter,status);
             }
 
@@ -230,7 +250,10 @@ public class DlgAntreanAnjungan extends JDialog {
                 // hasil lama diabaikan bila filter sudah diganti
                 if(urutan==urutanmuat){
                     try {
-                        isiTabel(get());
+                        List<TiketAnjungan> daftar=get();
+                        antreanditutup=ditutup;
+                        tampilTutup(poli,dokter);
+                        isiTabel(daftar);
                     } catch (Exception e) {
                         System.out.println("Notifikasi : "+e);
                         LCount.setText("Gagal dibaca..!!");
@@ -238,6 +261,60 @@ public class DlgAntreanAnjungan extends JDialog {
                 }
             }
         }.execute();
+    }
+
+    private boolean isDitutup(String kdpoli,String kddokter){
+        return antreanditutup.containsKey(kdpoli+"|"+kddokter);
+    }
+
+    /**
+     * RSPW: banner merah di bawah filter berisi dokter yang antreannya sudah ditutup hari ini (sesuai filter poli/dokter):
+     * nama dokter, poli, alasan dan jam tutup, dua kolom bila lebih dari satu dokter. Tidak ada yang ditutup : banner disembunyikan.
+     */
+    private void tampilTutup(String poli,String dokter){
+        List<String> rincian=new ArrayList<>();
+        for(Map.Entry<String,String[]> tutup:antreanditutup.entrySet()){
+            String[] kunci=tutup.getKey().split("\\|",2);
+            if(kunci.length<2||(!poli.equals("")&&!kunci[0].equals(poli))||(!dokter.equals("")&&!kunci[1].equals(dokter))){
+                continue;
+            }
+            rincian.add("<b>"+html(tutup.getValue()[1])+"</b> ("+html(tutup.getValue()[2])+") &ndash; "+html(tutup.getValue()[0]));
+        }
+        if(rincian.isEmpty()){
+            LTutup.setVisible(false);
+            return;
+        }
+        StringBuilder isi=new StringBuilder("<html><b>ANTREAN DOKTER SUDAH DITUTUP"+(rincian.size()>1?" ("+rincian.size()+" dokter)":"")+
+                "</b> &nbsp;tiket yang masih menunggu tetap bisa dipanggil setelah konfirmasi<table cellpadding='1' cellspacing='0'>");
+        for(int i=0;i<rincian.size();i++){
+            isi.append(i%2==0?"<tr>":"").append("<td nowrap width='475'>&bull; ").append(rincian.get(i)).append("</td>").append(i%2==1?"</tr>":"");
+        }
+        isi.append(rincian.size()%2==1?"</tr>":"").append("</table></html>");
+        LTutup.setText(isi.toString());
+        LTutup.setToolTipText(null);
+        LTutup.setVisible(true);
+    }
+
+    private static String html(String teks){
+        return teks==null?"":teks.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+    }
+
+    /**
+     * RSPW: tiket dokter yang antreannya sudah ditutup dipanggil hanya setelah petugas setuju.
+     * true bila antrean dokter masih buka atau petugas memilih tetap memanggil.
+     * Data tutup dibaca ulang dari database setiap kali dipanggil.
+     */
+    private boolean lanjutWalauDitutup(TiketAnjungan tiket){
+        // dibaca ulang saat memanggil, data refresh 10 detik bisa belum memuat tutup yang baru
+        antreanditutup=registrasi.antreanDitutup();
+        String[] tutup=antreanditutup.get(tiket.kdpoli+"|"+tiket.kddokter);
+        if(tutup==null){
+            return true;
+        }
+        return JOptionPane.showConfirmDialog(this,
+                "Antrean dokter sudah DITUTUP :\n"+tiket.nmdokter+" ("+tiket.nmpoli+")\nAlasan : "+tutup[0]+"\n\n"+
+                "Tetap memanggil tiket "+tiket.notiketfo+" ?",
+                "Antrean Dokter Ditutup",JOptionPane.YES_NO_OPTION,JOptionPane.WARNING_MESSAGE)==JOptionPane.YES_OPTION;
     }
 
     private void isiTabel(List<TiketAnjungan> daftar){
@@ -249,7 +326,7 @@ public class DlgAntreanAnjungan extends JDialog {
         for(int i=0;i<daftar.size();i++){
             TiketAnjungan tiket=daftar.get(i);
             tabMode.addRow(new Object[]{
-                tiket.notiketfo,tiket.nmdokter,tiket.nmpoli,tiket.jalur,
+                tiket.notiketfo,tiket.nmdokter+(isDitutup(tiket.kdpoli,tiket.kddokter)?" (Antrean Ditutup)":""),tiket.nmpoli,tiket.jalur,
                 tiket.carabayar,tiket.jamcetak,tiket.status,tiket.noreg,tiket.norm,tiket.meja
             });
             if(nomordipanggil.equals("")?tiket.id==idterpilih:(tiket.notiketfo.equals(nomordipanggil)&&tiket.kddokter.equals(dokterdipanggil))){
@@ -542,9 +619,11 @@ public class DlgAntreanAnjungan extends JDialog {
         final TiketAnjungan berikutnya=pertama;
         final TiketAnjungan pilihan=(tbTiket.getSelectedRow()== -1)?pertama:daftartiket.get(tbTiket.getSelectedRow());
         if(!pilihan.status.equals("MENUNGGU")||(pilihan.id==pertama.id)){
-            panggil(()->api.panggilBerikutnya(berikutnya.kdpoli,berikutnya.kddokter));
-        }else if(JOptionPane.showConfirmDialog(this,"Panggil "+pilihan.notiketfo+" ("+pilihan.nmdokter+") mendahului "+pertama.notiketfo+" ?",
-                "Konfirmasi",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION){
+            if(lanjutWalauDitutup(berikutnya)){
+                panggil(()->api.panggilBerikutnya(berikutnya.kdpoli,berikutnya.kddokter));
+            }
+        }else if((JOptionPane.showConfirmDialog(this,"Panggil "+pilihan.notiketfo+" ("+pilihan.nmdokter+") mendahului "+pertama.notiketfo+" ?",
+                "Konfirmasi",JOptionPane.YES_NO_OPTION)==JOptionPane.YES_OPTION)&&lanjutWalauDitutup(pilihan)){
             panggil(()->{
                 // API panggil juga menerima tiket DIPANGGIL, jadi dipastikan belum diambil meja lain
                 String status=registrasi.statusTiket(pilihan.id);
@@ -623,6 +702,11 @@ public class DlgAntreanAnjungan extends JDialog {
         @Override
         public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int column){
             Component component=super.getTableCellRendererComponent(table,value,isSelected,hasFocus,row,column);
+            // RSPW: nama dokter yang antreannya sudah ditutup ditulis merah. Warna teks selalu diisi ulang karena
+            // setForeground pada renderer menetap untuk sel berikutnya (renderer dipakai bersama semua sel).
+            if(!isSelected){
+                component.setForeground((column==1)&&String.valueOf(value).endsWith("(Antrean Ditutup)")?new Color(198,40,40):table.getForeground());
+            }
             switch (table.getModel().getValueAt(row,KOLOM_STATUS).toString()) {
                 case "DIPANGGIL":
                     component.setBackground(new Color(255,243,176));
