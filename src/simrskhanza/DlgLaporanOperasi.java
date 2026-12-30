@@ -204,6 +204,13 @@ public class DlgLaporanOperasi extends javax.swing.JDialog {
         });
         
         isForm();
+        // RSPW: tinggi panel input mengikuti tinggi jendela agar Input Data & tombol tetap tampil di monitor kecil
+        modif.PanelInputAdaptif.pasang(internalFrame1,()->{
+            if(ChkInput.isSelected()){
+                PanelInput.setPreferredSize(new Dimension(WIDTH,tinggiInput()));
+                internalFrame1.revalidate();
+            }
+        });
         
     }
     
@@ -1631,10 +1638,15 @@ private void TNoRwKeyPressed(java.awt.event.KeyEvent evt) {//GEN-FIRST:event_TNo
     }
     
     
+    /** RSPW: tinggi panel input maksimal 655, dibatasi sisa tinggi jendela (panel tombol + 120 untuk tabel). */
+    private int tinggiInput(){
+        return modif.PanelInputAdaptif.tinggi(internalFrame1,655,panelisi1.getPreferredSize().height+120);
+    }
+
     private void isForm(){
         if(ChkInput.isSelected()==true){
             ChkInput.setVisible(false);
-            PanelInput.setPreferredSize(new Dimension(WIDTH,655));
+            PanelInput.setPreferredSize(new Dimension(WIDTH,tinggiInput()));
             FormInput.setVisible(true);      
             ChkInput.setVisible(true);
         }else if(ChkInput.isSelected()==false){           

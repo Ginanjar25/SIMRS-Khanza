@@ -1680,7 +1680,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
             param.put("kontakrs",akses.getkontakrs());
             param.put("emailrs",akses.getemailrs());   
             param.put("logo",Sequel.cariGambar("select setting.logo from setting"));
-            // RSPW: label aturan pakai obat kronis BPJS resep ini ikut dicetak (kolom sama dengan obat poli)
+            // RSPW: label aturan pakai obat kronis BPJS dicetak di jendela tersendiri (kolom sama dengan obat poli), agar farmasi bisa memilih yang dicetak
             boolean adakronis=false;
             for(String[] kronis:modif.ObatKronisPerResep.daftar(NoResep.getText(),TNoRw.getText())){
                 if(!kronis[4].trim().equals("")){
@@ -1688,7 +1688,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 }
             }
             String sqlkronis=!adakronis?"":
-                " union all select resep_obat.no_resep,resep_obat.tgl_perawatan,resep_obat.jam,pasien.tgl_lahir, "+
+                "select resep_obat.no_resep,resep_obat.tgl_perawatan,resep_obat.jam,pasien.tgl_lahir, "+
                 "resep_obat.no_rawat,pasien.no_rkm_medis,pasien.nm_pasien,databarang.nama_brng,"+
                 "kronis.aturan_pakai as aturan,kronis.jumlah as jml,kodesatuan.satuan,pasien.jk,reg_periksa.umurdaftar,reg_periksa.sttsumur "+
                 ",(SELECT ab.kadaluarsa FROM pemesanan aa " +
@@ -1700,7 +1700,7 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                 "inner join databarang on databarang.kode_brng=kronis.kode_brng "+
                 "inner join kodesatuan on kodesatuan.kode_sat=databarang.kode_sat "+
                 "where resep_obat.no_resep='"+NoResep.getText()+"' and ifnull(kronis.aturan_pakai,'')<>''";
-            if(adakronis||Sequel.cariInteger(
+            if(Sequel.cariInteger(
                     "select count(*) from resep_obat inner join "+
                     "aturan_pakai on resep_obat.no_rawat=aturan_pakai.no_rawat and "+
                     "resep_obat.tgl_perawatan=aturan_pakai.tgl_perawatan and " +
@@ -1723,7 +1723,10 @@ private void ChkInputActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRS
                     "resep_obat.jam=aturan_pakai.jam and resep_obat.no_rawat=detail_pemberian_obat.no_rawat "+
                     "and resep_obat.tgl_perawatan=detail_pemberian_obat.tgl_perawatan and " +
                     "resep_obat.jam=detail_pemberian_obat.jam and kodesatuan.kode_sat=databarang.kode_sat "+
-                    "where resep_obat.no_resep='"+NoResep.getText()+"' and aturan_pakai.aturan<>''"+sqlkronis,param);
+                    "where resep_obat.no_resep='"+NoResep.getText()+"' and aturan_pakai.aturan<>''",param);
+            }
+            if(adakronis){
+                Valid.MyReportqry("rptItemResep.jasper","report","::[ Aturan Pakai Obat Kronis ]::",sqlkronis,param);
             }
 
             param.put("logo",Sequel.cariGambar("select setting.logo from setting"));
