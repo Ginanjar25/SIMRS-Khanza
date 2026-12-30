@@ -98,6 +98,7 @@ public class SatuSehatBayiGabung {
         EncounterTPP.Data data;
         final EncounterSatuSehat.PasienBaru pasien=new EncounterSatuSehat.PasienBaru();
         String[] namaWilayah={"","","",""};
+        DataIbuSatuSehat rekamIbu=null;
         //IHS saudara kembar (bayi lain ibu yang sama), dibaca di thread tampilan
         java.util.Set<String> ihsSaudara=new java.util.HashSet<>();
     }
@@ -143,15 +144,13 @@ public class SatuSehatBayiGabung {
                 return null;
             }
 
-            /** IHS bayi : NIK ibu harus ada di SATUSEHAT, bayi yang sudah terdaftar dipakai ulang. */
+            /** IHS bayi : bayi yang sudah terdaftar dipakai ulang; ibu yang belum ada di SATUSEHAT didaftarkan dulu. */
             private String daftarBayi(EncounterSatuSehat satuSehat,Bayi b) throws Exception {
                 EncounterSatuSehat.PasienBaru p=b.pasien;
                 if(!p.nikIbu.matches("\\d{16}")){
                     throw new EncounterSatuSehat.DataDitolak("NIK ibu kosong atau bukan 16 digit. Perbaiki data pasien ibu.");
                 }else if(p.tglLahir.length()!=10){
                     throw new EncounterSatuSehat.DataDitolak("Tgl.Lahir bayi belum diisi.");
-                }else if(satuSehat.cariIhsPasien(p.nikIbu).equals("")){
-                    throw new EncounterSatuSehat.DataDitolak("NIK ibu "+p.nikIbu+" tidak ditemukan di SATUSEHAT. Cocokkan dengan KTP/KK ibu.");
                 }
                 String hasilCari=satuSehat.cariIhsBayi(p);
                 if(!hasilCari.equals("")&&b.ihsSaudara.contains(hasilCari)){
@@ -172,6 +171,10 @@ public class SatuSehatBayiGabung {
                 p.kdKota=kode[1];
                 p.kdKecamatan=kode[2];
                 p.kdKelurahan=kode[3];
+                if(b.rekamIbu!=null){
+                    b.rekamIbu.pasangKe(satuSehat,p);
+                }
+                satuSehat.daftarIbuBilaBelum(p);
                 daftarBaru=true;
                 return satuSehat.daftarPasien(p);
             }
@@ -320,6 +323,7 @@ public class SatuSehatBayiGabung {
                 p.namaIbu=!rs.getString("nama_ibu").trim().equals("")?rs.getString("nama_ibu").trim()
                         :(rs.getString("nm_ibu").trim().equals("")?"-":rs.getString("nm_ibu").trim());
                 b.namaWilayah=new String[]{rs.getString("nm_prop"),rs.getString("nm_kab"),rs.getString("nm_kec"),rs.getString("nm_kel")};
+                b.rekamIbu=DataIbuSatuSehat.baca(koneksiDB.condb(),p.nikIbu);
             }
         }catch(Exception e){
             System.out.println("Notifikasi : "+e);

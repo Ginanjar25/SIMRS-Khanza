@@ -11,8 +11,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -44,6 +48,8 @@ public class EncounterSatuSehat {
         public String waktuMulai="";
         //true : Encounter rawat inap (kelas IMP), dipakai bayi Ranap Gabung. false : AMB / EMER (IGDK)
         public boolean rawatInap=false;
+        //poli penunjang tanpa dokter : kandidat praktisi lain {nama,NIK}, dicoba bila NIK dokter tidak dikenal SATUSEHAT
+        public final List<String[]> cadanganDokter=new ArrayList<>();
     }
 
     /**
@@ -55,6 +61,8 @@ public class EncounterSatuSehat {
         //kode wilayah Kemendagri : provinsi 2 digit, kabupaten/kota 4, kecamatan 6, kelurahan/desa 10
         public String kdProvinsi="",kdKota="",kdKecamatan="",kdKelurahan="";
         public int kelahiranKe=1;
+        //data rekam medis ibu bayi bila ada, dipakai saat ibu harus didaftarkan lebih dulu
+        public PasienBaru ibu=null;
     }
 
     /** Ditolak SATUSEHAT karena datanya, bukan karena sambungan. */
@@ -155,6 +163,13 @@ public class EncounterSatuSehat {
             String ihsDokter;
             try{
                 ihsDokter=cariIhsDokter(k.nikDokter.trim());
+                for(int i=0;ihsDokter.equals("")&&i<k.cadanganDokter.size();i++){
+                    ihsDokter=cariIhsDokter(k.cadanganDokter.get(i)[1].trim());
+                    if(!ihsDokter.equals("")){
+                        k.nmDokter=k.cadanganDokter.get(i)[0];
+                        k.nikDokter=k.cadanganDokter.get(i)[1];
+                    }
+                }
             }catch(IOException e){
                 return Hasil.gagalSambung(e.getMessage()+".");
             }
@@ -201,6 +216,9 @@ public class EncounterSatuSehat {
     public String cariIhsBayi(PasienBaru b) throws IOException {
         Jawaban j=panggil("GET",urlFhir+"/Patient?identifier="+URLEncoder.encode(SISTEM_NIK_IBU+"|"+b.nikIbu,"UTF-8")
                 +"&birthdate="+URLEncoder.encode(b.tglLahir,"UTF-8"),null);
+        if(j.kode==404){
+            return ""; //NIK ibu belum dikenal SATUSEHAT, sama artinya dengan bayi belum terdaftar
+        }
         if(j.kode!=200){
             throw new IOException("Cari IHS bayi gagal, HTTP "+j.kode);
         }
@@ -208,7 +226,9 @@ public class EncounterSatuSehat {
             JsonNode bayi=daftar.path("resource");
             if(bayi.path("birthDate").asText().equals(b.tglLahir)
                     &&(!bayi.has("gender")||bayi.path("gender").asText().equals(gender(b.jk)))
-                    &&(!bayi.has("multipleBirthInteger")||bayi.path("multipleBirthInteger").asInt()==b.kelahiranKe)){
+                    &&(!bayi.has("multipleBirthInteger")||bayi.path("multipleBirthInteger").asInt()==b.kelahiranKe
+                        //anak tunggal ada yang didaftarkan dengan 0
+                        ||(b.kelahiranKe==1&&bayi.path("multipleBirthInteger").asInt()==0))){
                 return bayi.path("id").asText();
             }
         }
@@ -227,7 +247,7 @@ public class EncounterSatuSehat {
         akar.putArray("identifier").addObject().put("use","official")
             .put("system",bayi?SISTEM_NIK_IBU:SISTEM_NIK.substring(0,SISTEM_NIK.length()-1)).put("value",bayi?b.nikIbu:b.nik);
         akar.put("active",true);
-        akar.putArray("name").addObject().put("use","official").put("text",b.nama);
+        akar.putArray("name").addObject().put("use","official").put("text",bersihkanNama(b.nama));
         akar.put("gender",gender(b.jk));
         akar.put("birthDate",b.tglLahir);
         akar.put("deceasedBoolean",false);
@@ -247,7 +267,7 @@ public class EncounterSatuSehat {
             ObjectNode kontak=akar.putArray("contact").addObject();
             kontak.putArray("relationship").addObject().putArray("coding").addObject()
                 .put("system","http://terminology.hl7.org/CodeSystem/v2-0131").put("code","C");
-            kontak.putObject("name").put("use","official").put("text",b.namaIbu);
+            kontak.putObject("name").put("use","official").put("text",bersihkanNama(b.namaIbu));
         }
         ObjectNode bahasa=akar.putArray("communication").addObject();
         bahasa.putObject("language").put("text","Indonesian").putArray("coding").addObject()
@@ -256,16 +276,129 @@ public class EncounterSatuSehat {
         akar.putArray("extension").addObject().put("url","https://fhir.kemkes.go.id/r4/StructureDefinition/citizenshipStatus").put("valueCode","WNI");
         Jawaban j=panggil("POST",urlFhir+"/Patient",akar.toString());
         JsonNode isi=mapper.readTree(j.isi.equals("")?"{}":j.isi);
-        String ihs=teks(isi.path("data").path("patient_id"),isi.path("id").asText());
-        if((j.kode==200||j.kode==201)&&!ihs.equals("")){
-            return ihs;
+        //id pada OperationOutcome bukan IHS
+        String ihs=teks(isi.path("data").path("patient_id"),
+                isi.path("resourceType").asText().equals("OperationOutcome")?"":isi.path("id").asText());
+        if(j.kode==200||j.kode==201){
+            //SATUSEHAT sering menjawab sukses tanpa nomor IHS (aturan consent/privacy) : ambil lewat pencarian
+            for(int coba=0;ihs.equals("")&&coba<3;coba++){
+                if(coba>0){
+                    jeda();
+                }
+                ihs=bayi?cariIhsBayi(b):cariIhsPasien(b.nik);
+            }
+            if(!ihs.equals("")){
+                return ihs;
+            }
         }
         System.out.println("IndikatorIHS: POST Patient "+(bayi?"bayi":"NIK")+" HTTP "+j.kode+" : "+j.isi);
         if(j.kode>=400&&j.kode<500&&j.kode!=401&&j.kode!=429){
             String pesan=teks(isi.path("message"),isi.path("issue").path(0).path("details").path("text").asText());
-            throw new DataDitolak("Data "+(bayi?"bayi":"pasien")+" ditolak SATUSEHAT (HTTP "+j.kode+")"+(pesan.equals("")?".":" : "+pesan));
+            if(pesan.toLowerCase().contains("nama")&&pesan.toLowerCase().contains("sesuai")){
+                throw new DataDitolak("NIK terdaftar di Dukcapil, tetapi ejaan nama berbeda dengan KTP.\nSamakan nama sesuai KTP lalu coba lagi.");
+            }
+            throw new DataDitolak("Data "+(bayi?"bayi":"pasien")+" ditolak SATUSEHAT (HTTP "+j.kode+")"+(pesan.equals("")?".":" : "+pesan)
+                    +(bayi&&lewat60Hari(b.tglLahir)?"\n\nBayi sudah berumur lebih dari 60 hari. Tanpa NIK anak, IHS tidak bisa diterbitkan."
+                    +"\nKlik Request Otorisasi (alasan : bayi > 60 hari belum punya NIK), pelayanan tetap dilanjutkan."
+                    +"\nMinta orang tua segera mengurus KK/NIK anak ke Dukcapil.":""));
         }
         throw new IOException("Daftar pasien gagal, HTTP "+j.kode);
+    }
+
+    /**
+     * Ibu bayi harus sudah ada di SATUSEHAT sebelum bayi didaftarkan dengan NIK ibu. Bila belum, ibu didaftarkan
+     * memakai rekam medis ibu ({@link PasienBaru#ibu}); cadangannya Nama Ibu, tgl lahir dari NIK, dan alamat bayi
+     * (kode wilayah bayi sudah harus terisi).
+     * @return true bila ibu baru saja didaftarkan.
+     */
+    public boolean daftarIbuBilaBelum(PasienBaru bayi) throws IOException,DataDitolak {
+        if(!cariIhsPasien(bayi.nikIbu).equals("")){
+            return false;
+        }
+        //data rekam medis ibu dicoba lebih dulu, lalu Nama Ibu di data bayi dengan alamat bayi
+        DataDitolak ditolak=null;
+        for(PasienBaru ibu:calonIbu(bayi)){
+            try{
+                daftarPasien(ibu);
+                return true;
+            }catch(DataDitolak e){
+                if(ditolak==null){
+                    ditolak=e;
+                }
+            }
+        }
+        if(ditolak!=null){
+            throw new DataDitolak("Pendaftaran ibu ditolak SATUSEHAT.\n"+ditolak.getMessage());
+        }
+        if(tglLahirIbu(bayi.nikIbu).equals("")){
+            throw new DataDitolak("NIK ibu "+bayi.nikIbu+" bukan NIK perempuan yang wajar. Cocokkan dengan KTP/KK ibu.");
+        }
+        throw new DataDitolak("Ibu belum terdaftar di SATUSEHAT dan Nama Ibu di data bayi masih kosong. Isi Nama Ibu sesuai KTP.");
+    }
+
+    /** Data ibu yang layak dikirim, urut prioritas. Isian rekam medis ibu yang kosong dilengkapi dari data bayi. */
+    private static List<PasienBaru> calonIbu(PasienBaru bayi){
+        List<PasienBaru> daftar=new ArrayList<>();
+        PasienBaru[] sumber={bayi.ibu,null};
+        for(PasienBaru rekam:sumber){
+            PasienBaru ibu=new PasienBaru();
+            ibu.nik=bayi.nikIbu;
+            ibu.jk="P";
+            ibu.nama=bersihkanNama(rekam==null?bayi.namaIbu:rekam.nama);
+            ibu.tglLahir=(rekam!=null&&rekam.tglLahir.length()==10)?rekam.tglLahir:tglLahirIbu(bayi.nikIbu);
+            ibu.alamat=(rekam!=null&&!rekam.alamat.trim().equals(""))?rekam.alamat:bayi.alamat;
+            PasienBaru wilayah=(rekam!=null&&!rekam.kdKelurahan.equals(""))?rekam:bayi;
+            ibu.kdProvinsi=wilayah.kdProvinsi;
+            ibu.kdKota=wilayah.kdKota;
+            ibu.kdKecamatan=wilayah.kdKecamatan;
+            ibu.kdKelurahan=wilayah.kdKelurahan;
+            boolean sama=!daftar.isEmpty()&&daftar.get(0).nama.equalsIgnoreCase(ibu.nama)&&daftar.get(0).tglLahir.equals(ibu.tglLahir);
+            if(!sama&&!ibu.nama.equals("")&&!ibu.nama.equals("-")&&!ibu.tglLahir.equals("")){
+                daftar.add(ibu);
+            }
+        }
+        return daftar;
+    }
+
+    /** Tgl lahir (yyyy-MM-dd) dari digit 7-12 NIK perempuan (tanggal ditambah 40), kosong bila tidak wajar. */
+    static String tglLahirIbu(String nik){
+        if(!nik.matches("\\d{16}")){
+            return "";
+        }
+        int tanggal=Integer.parseInt(nik.substring(6,8))-40,bulan=Integer.parseInt(nik.substring(8,10)),tahun=Integer.parseInt(nik.substring(10,12));
+        tahun+=tahun<=Calendar.getInstance().get(Calendar.YEAR)%100?2000:1900;
+        SimpleDateFormat format=new SimpleDateFormat("yyyy-MM-dd");
+        format.setLenient(false);
+        String hasil=String.format("%04d-%02d-%02d",tahun,bulan,tanggal);
+        try{
+            format.parse(hasil);
+            return hasil;
+        }catch(ParseException e){
+            return "";
+        }
+    }
+
+    /** Nama tanpa catatan dalam kurung dan gelar sesudah koma, agar cocok dengan Dukcapil. */
+    static String bersihkanNama(String nama){
+        String hasil=nama.replaceAll("\\([^)]*\\)"," ").replaceAll(",.*$","").replaceAll("\\s+"," ").trim();
+        return hasil.equals("")?nama.trim():hasil;
+    }
+
+    /** true bila umur dari tgl lahir (yyyy-MM-dd) sampai hari ini lebih dari 60 hari. */
+    static boolean lewat60Hari(String tglLahir){
+        try{
+            return System.currentTimeMillis()-new SimpleDateFormat("yyyy-MM-dd").parse(tglLahir).getTime()>61L*24*60*60*1000;
+        }catch(ParseException e){
+            return false;
+        }
+    }
+
+    private static void jeda(){
+        try{
+            Thread.sleep(1000);
+        }catch(InterruptedException e){
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Teks node, atau cadangan bila node tidak ada/kosong (asText dengan nilai default tidak ada di jackson 2.2). */
