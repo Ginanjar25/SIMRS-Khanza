@@ -325,6 +325,12 @@ public class DlgQuickFixIHSTPP extends JDialog {
         if(!nikIbuLama.equals("")){
             //NIK ibu yang pernah disimpan untuk bayi ini lebih dipercaya daripada hasil cocok nama
             TNikIbu.setText(nikIbuLama);
+        }else{
+            //ibu tercatat di Pendaftaran Bayi / Ranap Gabung lebih pasti daripada cocok nama
+            String tercatat=NikIbuPasien.nikIbuTercatat(koneksi,noRm);
+            if(!tercatat.equals("")){
+                TNikIbu.setText(tercatat);
+            }
         }
     }
 

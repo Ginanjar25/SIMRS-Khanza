@@ -108,6 +108,8 @@ public class DlgPasien extends javax.swing.JDialog {
             kabupaten="",pekerjaanpj="",alamatpj="",kelurahanpj="",kecamatanpj="",
             kabupatenpj="",propinsi="",propinsipj="",tampilkantni=Sequel.cariIsi("select set_tni_polri.tampilkan_tni_polri from set_tni_polri");
     private PreparedStatement ps,pscariwilayah,pssetalamat,pskelengkapan;
+    //RSPW: NIK ibu bayi untuk IHS SATUSEHAT, disimpan di pasien_satusehat_ihs
+    private final modif.NikIbuPasien nikIbuIhs=new modif.NikIbuPasien();
     private ResultSet rs;
     private Date lahir;
     private LocalDate today=LocalDate.now();
@@ -121,6 +123,7 @@ public class DlgPasien extends javax.swing.JDialog {
     public DlgPasien(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        nikIbuIhs.pasang(FormInput,4,tampilkantni.equals("Yes")?522:372,DTPLahir,TKtp);
 
         tabMode=new DefaultTableModel(null,new Object[]{
               "P","No.R.M","Nama Pasien","No.SIM/KTP","J.K.","Tmp.Lahir","Tgl.Lahir","Nama Ibu","Alamat",
@@ -5203,6 +5206,8 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
             Valid.textKosong(nmpangkatpolri,"Pangkat POLRI");
         }else if((chkPolri.isSelected()==true)&&nmjabatanpolri.getText().trim().equals("")){
             Valid.textKosong(nmjabatanpolri,"Jabatan POLRI");
+        }else if(!nikIbuIhs.valid(TNo.getText(),TKtp.getText())){
+            //pesan sudah ditampilkan
         }else{
             if (!cekNikGanda()) {
                 return; 
@@ -5282,6 +5287,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                     });
                 }
                 saveKelasBPJS();
+                nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                 cekBayiBaruLahir();
                 emptTeks(); 
             }else{
@@ -5320,6 +5326,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                         });
                     }
                     saveKelasBPJS();
+                    nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                     cekBayiBaruLahir();
                     emptTeks(); 
                 }else{
@@ -5358,6 +5365,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                             });
                         }
                         saveKelasBPJS();
+                        nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                         cekBayiBaruLahir();
                         emptTeks(); 
                     }else{
@@ -5396,6 +5404,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                 });
                             }
                             saveKelasBPJS();
+                            nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                             cekBayiBaruLahir();
                             emptTeks(); 
                         }else{
@@ -5434,6 +5443,7 @@ private void BtnSimpanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIR
                                     });
                                 }
                                 saveKelasBPJS();
+                                nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                                 cekBayiBaruLahir();
                                 emptTeks(); 
                             }else{
@@ -5598,6 +5608,8 @@ private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
             Valid.textKosong(nmpangkatpolri,"Pangkat POLRI");
         }else if((chkPolri.isSelected()==true)&&nmjabatanpolri.getText().trim().equals("")){
             Valid.textKosong(nmjabatanpolri,"Jabatan POLRI");
+        }else if(!nikIbuIhs.valid(TNo.getText(),TKtp.getText())){
+            //pesan sudah ditampilkan
         }else{
             if(Kelurahan.isEditable()==true){
                 Sequel.queryu4("insert ignore into kelurahan values(?,?)",2,new String[]{"0",Kelurahan.getText()});
@@ -5732,6 +5744,7 @@ private void BtnEditActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST
                 }
                 
                 saveKelasBPJS();
+                nikIbuIhs.simpan(TNo.getText(),TKtp.getText());
                 emptTeks();
                 TabRawat.setSelectedIndex(0);
             }
@@ -10776,6 +10789,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
         Kdpnj1.setText("-");
         nmpnj1.setText("-");
         TNoPeserta1.setText("");
+        nikIbuIhs.kosongkan();
         autoNomor();
         TNm.requestFocus();
     }
@@ -10882,6 +10896,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
                 }
 
                 panggilPhoto();
+                nikIbuIhs.tampil(TNo.getText());
             } catch (Exception ex) {
             }   
         }
@@ -10981,6 +10996,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
             Valid.SetTgl(DTPLahir,tbPasien2.getValueAt(tbPasien2.getSelectedRow(),6).toString());
             Valid.SetTgl(DTPDaftar,tbPasien2.getValueAt(tbPasien2.getSelectedRow(),13).toString());   
             panggilPhoto();
+            nikIbuIhs.tampil(TNo.getText());
         }
     }
     
@@ -11078,6 +11094,7 @@ private void KabupatenMouseMoved(java.awt.event.MouseEvent evt) {//GEN-FIRST:eve
             Valid.SetTgl(DTPLahir,tbPasien3.getValueAt(tbPasien3.getSelectedRow(),6).toString());
             Valid.SetTgl(DTPDaftar,tbPasien3.getValueAt(tbPasien3.getSelectedRow(),13).toString());  
             panggilPhoto();
+            nikIbuIhs.tampil(TNo.getText());
         }
     }
     

@@ -96,6 +96,7 @@ public final class BPJSRujukanKeluarSatuSehat extends javax.swing.JDialog {
     public BPJSRujukanKeluarSatuSehat(java.awt.Frame parent, boolean modal) {
         super(parent, modal);
         initComponents();
+        pasangMenuSuratLengkap();
         this.setLocation(8,1);
         setSize(628,674);
 
@@ -1172,6 +1173,27 @@ public final class BPJSRujukanKeluarSatuSehat extends javax.swing.JDialog {
             }
         }
 }//GEN-LAST:event_tbObatMouseClicked
+
+    /** Menu klik kanan kedua : surat pengantar + data medis sesuai contoh format RBKP. */
+    private void pasangMenuSuratLengkap(){
+        javax.swing.JMenuItem menu=new javax.swing.JMenuItem("Surat Rujukan Lengkap");
+        menu.setName("MnSuratRujukanLengkap");
+        menu.setBackground(new java.awt.Color(255,255,254));
+        menu.setFont(new java.awt.Font("Tahoma",0,11));
+        menu.setForeground(java.awt.Color.darkGray);
+        menu.setIcon(new javax.swing.ImageIcon(getClass().getResource("/picture/category.png")));
+        menu.setPreferredSize(new Dimension(170,28));
+        menu.addActionListener(evt->{
+            if(tbObat.getSelectedRow()!=-1){
+                this.setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+                new CetakSuratRujukanLengkap().cetak(tbObat.getValueAt(tbObat.getSelectedRow(),5).toString());
+                this.setCursor(Cursor.getDefaultCursor());
+            }else{
+                JOptionPane.showMessageDialog(null,"Maaf, silahkan pilih data SEP yang mau dicetak...!!!!");
+            }
+        });
+        jPopupMenu1.add(menu);
+    }
 
     private void MnSuratRujukanActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_MnSuratRujukanActionPerformed
         if(tbObat.getSelectedRow()!= -1){
